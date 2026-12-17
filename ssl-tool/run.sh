@@ -89,14 +89,16 @@ KEYSTORE_TYPE=JCEKS
 # Truststore format (JKS, JCEKS)
 TRUSTSTORE_TYPE=JCEKS
 
-# Default password for every keystore and private key
-KEYSTORE_PASS=keystore
-# Default password for every truststore
-TRUSTSTORE_PASS=truststore
-
-# Encryption secret key passwords
-ENC_STORE_PASS=password
-ENC_METADATA_PASS=password
+# Password for every keystore and private key. A random one is generated when not set
+KEYSTORE_PASS=
+# Password for every truststore. A random one is generated when not set
+TRUSTSTORE_PASS=
+# Encryption secret key passwords. Random ones are generated when not set
+ENC_STORE_PASS=
+ENC_METADATA_PASS=
+# File that receives the generated passwords
+GENERATED_PASSWORDS_FILE=passwords.properties
+GENERATED_PASSWORDS=
 
 # Folder where keystores, truststores and cerfiticates are generated
 KEYSTORES_DIR=keystores
@@ -364,6 +366,22 @@ function generate {
     fi
   fi
 
+  #
+  # Generated passwords
+  #
+  if [ -n "$GENERATED_PASSWORDS" ]; then
+    (umask 077 && printf "%b" "$GENERATED_PASSWORDS" > $KEYSTORES_DIR/$GENERATED_PASSWORDS_FILE)
+    echo "Generated passwords were written to $KEYSTORES_DIR/$GENERATED_PASSWORDS_FILE"
+  fi
+
+}
+
+# Sets variable $1 to a random password when it is empty, and records it with property name $2
+function generatePasswordIfEmpty {
+  if [ -z "${!1}" ]; then
+    printf -v "$1" "%s" "$(openssl rand -hex 16)"
+    GENERATED_PASSWORDS="${GENERATED_PASSWORDS}$2=${!1}\n"
+  fi
 }
 
 # EXECUTION
@@ -490,4 +508,8 @@ done
 
 # Generating keystores, truststores and certificates
 checkKeyAlgorithm
+generatePasswordIfEmpty KEYSTORE_PASS keystore.password
+generatePasswordIfEmpty TRUSTSTORE_PASS truststore.password
+generatePasswordIfEmpty ENC_STORE_PASS encryption.keystore.password
+generatePasswordIfEmpty ENC_METADATA_PASS encryption.metadata.password
 generate

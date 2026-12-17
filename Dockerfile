@@ -27,10 +27,6 @@ ENV ALFRESCO_VERSION=enterprise \
     KEY_SIZE=3072 \
     KEYSTORE_TYPE=JCEKS \
     TRUSTSTORE_TYPE=JCEKS \
-    KEYSTORE_PASS=keystore \
-    TRUSTSTORE_PASS=truststore \
-    ENC_STORE_PASS=encryption \
-    ENC_METADATA_PASS=metadata \
     CA_CERT_DNAME="/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco CA" \
     REPO_CERT_DNAME="/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco Repository" \
     SOLR_CERT_DNAME="/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco Repository Client" \
@@ -55,10 +51,10 @@ CMD ["sh", "-c", "[ \"$(ls -A /tmp/keystores)\" ] && echo \"Keystores folder is 
 -keysize $KEY_SIZE \
 -keystoretype $KEYSTORE_TYPE \
 -truststoretype $TRUSTSTORE_TYPE \
--keystorepass $KEYSTORE_PASS \
--truststorepass $TRUSTSTORE_PASS \
--encstorepass $ENC_STORE_PASS \
--encmetadatapass $ENC_METADATA_PASS \
+${KEYSTORE_PASS:+-keystorepass $KEYSTORE_PASS} \
+${TRUSTSTORE_PASS:+-truststorepass $TRUSTSTORE_PASS} \
+${ENC_STORE_PASS:+-encstorepass $ENC_STORE_PASS} \
+${ENC_METADATA_PASS:+-encmetadatapass $ENC_METADATA_PASS} \
 -cacertdname \"$CA_CERT_DNAME\" \
 -repocertdname \"$REPO_CERT_DNAME\" \
 -solrcertdname \"$SOLR_CERT_DNAME\" \

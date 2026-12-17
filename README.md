@@ -112,10 +112,10 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -keysize              | KEY_SIZE              | RSA key length, at least 3072, used only with `-keyalg rsa` | `3072`, `4096`..., by default `3072`   |
 | -keystoretype         | KEYSTORE_TYPE         | Type of the keystores (containing private keys)  | `PKCS12`, `JKS`, `JCEKS` |
 | -truststoretype       | TRUSTSTORE_TYPE       | Type of the truststores (containing public keys) | `JKS`, `JCEKS`           |
-| -keystorepass         | KEYSTORE_PASS         | Password for the keystores   | Any string                  |
-| -truststorepass       | TRUSTSTORE_PASS       | Password for the truststores | Any string                  |
-| -encstorepass         | ENC_STORE_PASS        | Password for the *encryption* keystore | Any string        |
-| -encmetadatapass      | ENC_METADATA_PASS     | Password for the *encryption* metadata | Any string        |
+| -keystorepass         | KEYSTORE_PASS         | Password for the keystores   | Any string, random when not set |
+| -truststorepass       | TRUSTSTORE_PASS       | Password for the truststores | Any string, random when not set |
+| -encstorepass         | ENC_STORE_PASS        | Password for the *encryption* keystore | Any string, random when not set |
+| -encmetadatapass      | ENC_METADATA_PASS     | Password for the *encryption* metadata | Any string, random when not set |
 | -cacertdname          | CA_CERT_DNAME         | Distinguished Name of the CA certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco CA" |
 | -repocertdname        | REPO_CERT_DNAME       | Distinguished Name of the Repository certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco Repository" |
 | -solrcertdname        | SOLR_CERT_DNAME       | Distinguished Name of the SOLR certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco Repository Client" |
@@ -125,6 +125,8 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -solrservername       | SOLR_SERVER_NAME      | DNS Name for SOLR Server     | Any string, `localhost` by default        |
 | -alfrescoformat       | ALFRESCO_FORMAT       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
 | -cavalidityduration   | CA_VALIDITY_DURATION  | Validity duration of the Root CA in days | Positive integer, `1825` by default |
+
+`run.sh` has no default passwords. When a password parameter is not set, `run.sh` generates a random password and writes it to `keystores/passwords.properties`, a file readable only by its owner. Keep this file in a safe place, because the Alfresco services need these passwords.
 
 | Script `run_ca` parameter name | Description                  | Values                      |
 |-|-|-|

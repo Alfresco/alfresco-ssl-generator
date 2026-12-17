@@ -64,4 +64,29 @@ validateKeyAndSignature rsa/keystores/alfresco/ssl.truststore truststorepass alf
 validateValidityDays rsa/ca/certs/ca.cert.pem 1825
 validateValidityDays rsa/certificates/repository.cer 730
 
+echo "Checking run.sh without passwords generates random ones"
+mkdir -p random
+(cd random && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keystoretype JCEKS -truststoretype JCEKS -alfrescoformat $ALFRESCO_FORMAT > /dev/null)
+PASSWORDS_FILE=random/keystores/passwords.properties
+if [ ! -f $PASSWORDS_FILE ] || [ "$(wc -l < $PASSWORDS_FILE | tr -d ' ')" != "4" ]; then
+  echo "Expected 4 generated passwords in $PASSWORDS_FILE"
+  exit 1
+fi
+if [ -n "$(find $PASSWORDS_FILE -perm -044)" ]; then
+  echo "$PASSWORDS_FILE must be readable by its owner only"
+  exit 1
+fi
+if [ -f keystores/passwords.properties ]; then
+  echo "No passwords file expected when every password is given"
+  exit 1
+fi
+RANDOM_KEYSTORE_PASS=$(sed -n 's/^keystore.password=//p' $PASSWORDS_FILE)
+RANDOM_TRUSTSTORE_PASS=$(sed -n 's/^truststore.password=//p' $PASSWORDS_FILE)
+validateKeystore random/keystores/alfresco/ssl.keystore $RANDOM_KEYSTORE_PASS JCEKS "ssl.repo" "ssl.alfresco.ca"
+validateTruststore random/keystores/alfresco/ssl.truststore $RANDOM_TRUSTSTORE_PASS JCEKS "alfresco.ca"
+if [ "$RANDOM_KEYSTORE_PASS" == "keystore" ] || [ "$RANDOM_KEYSTORE_PASS" == "$RANDOM_TRUSTSTORE_PASS" ]; then
+  echo "Generated passwords must be random and different"
+  exit 1
+fi
+
 echo "Success"

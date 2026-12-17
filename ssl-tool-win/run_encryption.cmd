@@ -30,6 +30,9 @@ REM Encryption secret key passwords
 SET KEYSTORE_PASS=password_placeholder
 SET KEY_PASS=password_placeholder
 
+REM Metadata encryption key algorithm: AES for AES-256, or DESede
+SET ENC_KEY_ALGORITHM=AES
+
 REM Parse params from command line
 :loop
 IF NOT "%1"=="" (
@@ -62,6 +65,13 @@ IF NOT "%1"=="" (
     SHIFT
     GOTO loop
   )
+  REM Metadata encryption key algorithm: AES, the default, or DESede
+  IF "%1"=="-enckeyalg" (
+    SHIFT
+    SET ENC_KEY_ALGORITHM=%~2
+    SHIFT
+    GOTO loop
+  )
   IF "%1"=="-alfrescoformat" (
     SHIFT
     SET ALFRESCO_FORMAT=%~2
@@ -74,6 +84,7 @@ IF NOT "%1"=="" (
   ECHO   -servicename
   ECHO   -encstorepass
   ECHO   -encmetadatapass
+  ECHO   -enckeyalg
   ECHO   -alfrescoformat
   EXIT /b
 )
@@ -89,11 +100,15 @@ IF "%ALFRESCO_FORMAT%" == "current" (
   SET ENC_STORE_TYPE=JCEKS
 )
 
-REM Key algorithm: AES (default for "current"), DESede (default for "classic")
-IF "%ALFRESCO_FORMAT%" == "current" (
+REM Key algorithm: AES-256 for both formats. DESede only when asked for, to match an existing installation
+IF "%ENC_KEY_ALGORITHM%" == "AES" (
   SET ENC_KEY_ALG=-keyalg AES -keysize 256
-) ELSE (
+) ELSE IF "%ENC_KEY_ALGORITHM%" == "DESede" (
+  ECHO Warning: DESede, Triple DES, is deprecated. Use it only to match the metadata encryption key of an existing installation.
   SET ENC_KEY_ALG=-keyalg DESede
+) ELSE (
+  ECHO Unsupported encryption key algorithm %ENC_KEY_ALGORITHM%, valid values are AES/DESede
+  EXIT /b 1
 )
 
 SET DESTINATION_DIR=%KEYSTORES_DIR%\%SUBFOLDER_NAME%
@@ -117,7 +132,7 @@ IF NOT "%ALFRESCO_FORMAT%" == "current" (
   ECHO aliases=metadata>> %DESTINATION_DIR%\%SERVICE_NAME%-keystore-passwords.properties
   ECHO keystore.password=!KEYSTORE_PASS!>> %DESTINATION_DIR%\%SERVICE_NAME%-keystore-passwords.properties
   ECHO metadata.keyData=>> %DESTINATION_DIR%\%SERVICE_NAME%-keystore-passwords.properties
-  ECHO metadata.algorithm=DESede>> %DESTINATION_DIR%\%SERVICE_NAME%-keystore-passwords.properties
+  ECHO metadata.algorithm=%ENC_KEY_ALGORITHM%>> %DESTINATION_DIR%\%SERVICE_NAME%-keystore-passwords.properties
   ECHO metadata.password=!KEY_PASS!>> %DESTINATION_DIR%\%SERVICE_NAME%-keystore-passwords.properties
 )
 

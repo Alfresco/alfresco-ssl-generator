@@ -40,11 +40,15 @@ REM Distinguished name of the CA
 SET SERVICE_CERT_DNAME=/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Service
 REM Service server name, to be used as Alternative Name in the certificates
 SET SERVICE_SERVER_NAME=localhost
+REM Validity of the certificate in days
+SET VALIDITY_DURATION=730
 
 REM Root CA Password
 SET ROOT_CA_PASS=
-REM RSA key length (2048, 4096)
-SET KEY_SIZE=2048
+REM Key algorithm for new keys: ec for ECDSA P-384, or rsa
+SET KEY_ALG=ec
+REM RSA key length (3072, 4096), at least 3072. Used only with -keyalg rsa
+SET KEY_SIZE=3072
 REM Keystore format (PKCS12, JKS, JCEKS)
 SET KEYSTORE_TYPE=JCEKS
 REM Default password for keystore and private key
@@ -100,6 +104,13 @@ IF NOT "%1"=="" (
     GOTO loop
   )
   REM 2048, 4096, ...
+  REM ec for ECDSA P-384, the default, or rsa
+  IF "%1"=="-keyalg" (
+    SHIFT
+    SET KEY_ALG=%2
+    SHIFT
+    GOTO loop
+  )
   IF "%1"=="-keysize" (
     SHIFT
     SET KEY_SIZE=%2
@@ -147,6 +158,13 @@ IF NOT "%1"=="" (
     SHIFT
     GOTO loop
   )
+  REM Validity of the certificate in days
+  IF "%1"=="-validityduration" (
+    SHIFT
+    SET VALIDITY_DURATION=%2
+    SHIFT
+    GOTO loop
+  )
   REM DNS name for Service
   IF "%1"=="-servername" (
     SHIFT
@@ -169,6 +187,7 @@ IF NOT "%1"=="" (
   ECHO   -alias
   ECHO   -role
   ECHO   -rootcapass
+  ECHO   -keyalg
   ECHO   -keysize
   ECHO   -keystoretype
   ECHO   -keystorepass
@@ -176,6 +195,7 @@ IF NOT "%1"=="" (
   ECHO   -truststoretype
   ECHO   -truststorepass
   ECHO   -certdname
+  ECHO   -validityduration
   ECHO   -servername
   ECHO   -alfrescoformat
 
@@ -183,6 +203,15 @@ IF NOT "%1"=="" (
 )
 
 ECHO ---Run Additional Script Execution for %SERVICE_NAME%---
+
+CALL ./utils_key_algorithm.cmd
+IF ERRORLEVEL 1 EXIT /b 1
+
+ECHO %VALIDITY_DURATION%| findstr /R "^[1-9][0-9]*$" >nul
+IF ERRORLEVEL 1 (
+  ECHO Validity of the certificate must be at least 1 day
+  EXIT /b 1
+)
 
 IF "%ROOT_CA_PASS%" == "" (
   ECHO Root CA password [parameter: rootcapass] is mandatory
@@ -241,10 +270,12 @@ IF NOT "%ROLE%" == "client" (
 SET FILE_NAME=%SERVICE_NAME%%FILE_SUFFIX%
 
 REM Generate key and CSR
-openssl req -newkey rsa:%KEY_SIZE% -nodes -out %CERTIFICATES_DIR%\%FILE_NAME%.csr -keyout %CERTIFICATES_DIR%\%FILE_NAME%.key -subj "%SERVICE_CERT_DNAME%"
+openssl req %NEW_KEY_ARGS% -nodes -out %CERTIFICATES_DIR%\%FILE_NAME%.csr -keyout %CERTIFICATES_DIR%\%FILE_NAME%.key -subj "%SERVICE_CERT_DNAME%"
 
 REM Sign CSR with CA
-openssl ca -config openssl.cnf -extensions %EXTENSION% -passin pass:%ROOT_CA_PASS% -batch -notext ^
+SET /A VALIDITY_SECONDS=%VALIDITY_DURATION%*86400
+openssl x509 -checkend %VALIDITY_SECONDS% -noout -in %CA_DIR%\certs\ca.cert.pem >nul || ECHO Warning: the certificate is valid for %VALIDITY_DURATION% days, but the CA certificate expires earlier.
+openssl ca -config openssl.cnf -extensions %EXTENSION%%EXT_SUFFIX% -days %VALIDITY_DURATION% -passin pass:%ROOT_CA_PASS% -batch -notext ^
 -in %CERTIFICATES_DIR%\%FILE_NAME%.csr -out %CERTIFICATES_DIR%\%FILE_NAME%.cer
 
 REM Export keystore with key and certificate

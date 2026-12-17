@@ -264,12 +264,12 @@ It is recommended to use the latest versions of these programs when possible.
 
 The parameters described above, can be used from command line.
 
-For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 3072 bits for Alfresco Community.
+For instance, the following command will produce `keystores` folder in a host folder named `keystores` using ECDSA P-384 keys, the default, for Alfresco Community.
 
 ```bash
 C:\> cd ssl-tool-win
 
-C:\> run.cmd -keysize 3072 -alfrescoversion community -alfrescoformat classic
+C:\> run.cmd -alfrescoversion community -alfrescoformat classic
 
 C:\> tree /F keystores
 ├───alfresco
@@ -306,7 +306,7 @@ When using `current` Alfresco format (default option), instead of `classic`, fol
 ```bash
 C:\> cd ssl-tool-win
 
-C:\> run.cmd -keysize 3072 -alfrescoversion community
+C:\> run.cmd -alfrescoversion community
 
 C:\> tree /F keystores
 ├───alfresco

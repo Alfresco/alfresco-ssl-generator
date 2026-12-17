@@ -116,6 +116,7 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -truststorepass       | TRUSTSTORE_PASS       | Password for the truststores | Any string, random when not set |
 | -encstorepass         | ENC_STORE_PASS        | Password for the *encryption* keystore | Any string, random when not set |
 | -encmetadatapass      | ENC_METADATA_PASS     | Password for the *encryption* metadata | Any string, random when not set |
+| -enckeyalg            | ENC_KEY_ALGORITHM     | Algorithm of the metadata *encryption* key | `AES` (AES-256) or `DESede`, by default `AES` |
 | -cacertdname          | CA_CERT_DNAME         | Distinguished Name of the CA certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco CA" |
 | -repocertdname        | REPO_CERT_DNAME       | Distinguished Name of the Repository certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco Repository" |
 | -solrcertdname        | SOLR_CERT_DNAME       | Distinguished Name of the SOLR certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco Repository Client" |
@@ -143,6 +144,7 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -subfoldername        | Name of a subfolder where the *encryption* keystore will be placed | Any string, by default the same as value of `servicename` parameter        |
 | -encstorepass         | Password for the *encryption* keystore | Any string between 6 to 1023 characters, if not provided a prompt will be displayed        |
 | -encmetadatapass      | Password for the *encryption* metadata | Any string between 6 to 1023 characters, if not provided a prompt will be displayed        |
+| -enckeyalg            | Algorithm of the metadata *encryption* key | `AES` (AES-256) or `DESede`, by default `AES` |
 | -alfrescoformat       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
 
 | Script `run_additional` parameter name | Description                  | Values                      |

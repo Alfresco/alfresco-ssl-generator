@@ -89,4 +89,10 @@ if [ "$RANDOM_KEYSTORE_PASS" == "keystore" ] || [ "$RANDOM_KEYSTORE_PASS" == "$R
   exit 1
 fi
 
+echo "Checking run.sh in classic format uses an AES metadata key"
+mkdir -p classic
+(cd classic && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass metadata -alfrescoformat classic > /dev/null)
+validateEncryption classic/keystores/alfresco/keystore encryption JCEKS "metadata"
+validatePropertyLine classic/keystores/alfresco/keystore-passwords.properties "metadata.algorithm=AES"
+
 echo "Success"

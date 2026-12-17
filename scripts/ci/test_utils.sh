@@ -140,6 +140,14 @@ function validateValidityDays {
   fi
 }
 
+# Properties file $1 must contain the line $2
+function validatePropertyLine {
+  if ! grep -qxF "$2" $1; then
+    echo "Expected line $2 in $1"
+    exit 1
+  fi
+}
+
 # The command after the description must fail
 function expectFailure {
   description=$1

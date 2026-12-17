@@ -118,4 +118,13 @@ expectFailure "run_additional.sh with a non numeric key size" bash ${SCRIPT_DIR}
 expectFailure "run_additional.sh with a validity of 0 days" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -validityduration 0 -keystorepass weakpass -truststorepass weakpass
 expectFailure "run_additional.sh with an unknown key algorithm" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keyalg dsa -keystorepass weakpass -truststorepass weakpass
 
+echo "Checking run_encryption.sh in classic format"
+bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername classicAes -servicename encryption -encstorepass encryptionpass -encmetadatapass metadatapass -alfrescoformat classic
+validateEncryption keystores/classicAes/encryption.keystore encryptionpass JCEKS "metadata"
+validatePropertyLine keystores/classicAes/encryption-keystore-passwords.properties "metadata.algorithm=AES"
+bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername classicDesede -servicename encryption -encstorepass encryptionpass -encmetadatapass metadatapass -alfrescoformat classic -enckeyalg DESede
+validateEncryption keystores/classicDesede/encryption.keystore encryptionpass JCEKS "metadata"
+validatePropertyLine keystores/classicDesede/encryption-keystore-passwords.properties "metadata.algorithm=DESede"
+expectFailure "run_encryption.sh with an unknown key algorithm" bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername bad -encstorepass encryptionpass -encmetadatapass metadatapass -enckeyalg RC4
+
 echo "Success"

@@ -100,6 +100,9 @@ ENC_METADATA_PASS=
 GENERATED_PASSWORDS_FILE=passwords.properties
 GENERATED_PASSWORDS=
 
+# Metadata encryption key algorithm: AES (AES-256) or DESede
+ENC_KEY_ALGORITHM=AES
+
 # Folder where keystores, truststores and cerfiticates are generated
 KEYSTORES_DIR=keystores
 ALFRESCO_KEYSTORES_DIR=keystores/alfresco
@@ -124,11 +127,15 @@ function generate {
     ENC_STORE_TYPE=JCEKS
   fi
 
-  # Key algorithm: AES (default for "current"), DESede (default for "classic")
-  if [ "$ALFRESCO_FORMAT" == "current" ]; then
+  # Key algorithm: AES-256 for both formats. DESede only when asked for, to match an existing installation
+  if [ "$ENC_KEY_ALGORITHM" == "AES" ]; then
     ENC_KEY_ALG="-keyalg AES -keysize 256"
-  else
+  elif [ "$ENC_KEY_ALGORITHM" == "DESede" ]; then
+    echo "Warning: DESede (Triple DES) is deprecated. Use it only to match the metadata encryption key of an existing installation."
     ENC_KEY_ALG="-keyalg DESede"
+  else
+    echo "Unsupported encryption key algorithm $ENC_KEY_ALGORITHM, valid values are AES/DESede"
+    exit 1
   fi
 
   # If target folder for Keystores is not empty, skip generation
@@ -338,7 +345,7 @@ function generate {
   echo "aliases=metadata" >> ${ALFRESCO_KEYSTORES_DIR}/keystore-passwords.properties
   echo "keystore.password=$ENC_STORE_PASS" >> ${ALFRESCO_KEYSTORES_DIR}/keystore-passwords.properties
   echo "metadata.keyData=" >> ${ALFRESCO_KEYSTORES_DIR}/keystore-passwords.properties
-  echo "metadata.algorithm=DESede" >> ${ALFRESCO_KEYSTORES_DIR}/keystore-passwords.properties
+  echo "metadata.algorithm=$ENC_KEY_ALGORITHM" >> ${ALFRESCO_KEYSTORES_DIR}/keystore-passwords.properties
   echo "metadata.password=$ENC_METADATA_PASS" >> ${ALFRESCO_KEYSTORES_DIR}/keystore-passwords.properties
 
 
@@ -469,6 +476,11 @@ do
             SOLR_SERVER_NAME="$2"
             shift
         ;;
+        # Metadata encryption key algorithm: AES (default) or DESede
+        -enckeyalg)
+            ENC_KEY_ALGORITHM="$2"
+            shift
+        ;;
         # Alfresco Format: "classic" / "current" is supported only from 7.0
         -alfrescoformat)
             ALFRESCO_FORMAT="$2"
@@ -498,6 +510,7 @@ do
             echo "  -caservername"
             echo "  -alfrescoservername"
             echo "  -solrservername"
+            echo "  -enckeyalg"
             echo "  -alfrescoformat"
             echo "  -cavalidityduration"
             exit 1

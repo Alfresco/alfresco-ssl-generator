@@ -35,7 +35,8 @@ ENV ALFRESCO_VERSION=enterprise \
     ALFRESCO_SERVER_NAME=localhost \
     SOLR_SERVER_NAME=localhost \
     ALFRESCO_FORMAT=current \
-    CA_VALIDITY_DURATION=1825
+    CA_VALIDITY_DURATION=1825 \
+    ENC_KEY_ALGORITHM=AES
 
 # Exposing working folders:
 # - keystores folder, where generated keystores, truststores and password files are produced
@@ -64,6 +65,7 @@ ${ENC_METADATA_PASS:+-encmetadatapass $ENC_METADATA_PASS} \
 -solrservername \"$SOLR_SERVER_NAME\" \
 -alfrescoformat \"$ALFRESCO_FORMAT\" \
 -cavalidityduration $CA_VALIDITY_DURATION \
+-enckeyalg $ENC_KEY_ALGORITHM \
 && cp -r /keystores /tmp/ \
 && cp -r /ca /tmp/ \
 && cp -r /certificates /tmp/"]

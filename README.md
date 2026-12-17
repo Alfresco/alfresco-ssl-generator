@@ -124,7 +124,7 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -alfrescoservername   | ALFRESCO_SERVER_NAME  | DNS Name for Alfresco Server | Any string, `localhost` by default        |
 | -solrservername       | SOLR_SERVER_NAME      | DNS Name for SOLR Server     | Any string, `localhost` by default        |
 | -alfrescoformat       | ALFRESCO_FORMAT       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
-| -cavalidityduration   | CA_VALIDITY_DURATION  | Validity duration of the Root CA in days | Positive integer, `7300` by default |
+| -cavalidityduration   | CA_VALIDITY_DURATION  | Validity duration of the Root CA in days | Positive integer, `1825` by default |
 
 | Script `run_ca` parameter name | Description                  | Values                      |
 |-|-|-|
@@ -159,7 +159,10 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -truststorepass       | Password for the truststores | Any string between 6 to 1023 characters, if not provided a prompt will be displayed                  |
 | -certdname            | Distinguished Name of the CA certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Service" |
 | -servername           | DNS Name for CA Server       | Any string, `localhost` by default        |
+| -validityduration     | Validity duration of the certificate in days | Positive integer, `730` by default |
 | -alfrescoformat       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
+
+Certificates signed by `run.sh` are valid for 730 days. A certificate cannot be trusted after its CA certificate expires, so `run_additional` prints a warning when the certificate would outlive the CA. Plan a rotation before the certificates expire: create new keystores and truststores, then restart the services.
 
 When using Alfresco on an internal network, each server should have a different name. This names can be configured on the parameters named as `*servername`. In order to avoid browser complains about certificates, it's recommended to include the name of the server as `Alternative Name` in the certificate. This should be at least required for SOLR Web Console, as this application is only available in `https` when using this configuration. If you are working under a Web Proxy, use the name of this proxy for the `*servername` parameters.
 Scripts have been updated to handle multiple Service Alternative Names. To provide multiple of them seperate them with `,`, example: `-servername localhost,additionalSAN`. For Windows variant the value needs to be enclosed in double quotes.

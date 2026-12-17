@@ -128,6 +128,18 @@ function validateKeyAndSignature {
   fi
 }
 
+# Certificate file $1 must expire in $2 days (one day of tolerance)
+function validateValidityDays {
+  if ! openssl x509 -checkend $(( ($2 - 1) * 86400 )) -noout -in $1 > /dev/null; then
+    echo "Certificate $1 expires before $2 days"
+    exit 1
+  fi
+  if openssl x509 -checkend $(( ($2 + 1) * 86400 )) -noout -in $1 > /dev/null; then
+    echo "Certificate $1 is valid for more than $2 days"
+    exit 1
+  fi
+}
+
 # The command after the description must fail
 function expectFailure {
   description=$1

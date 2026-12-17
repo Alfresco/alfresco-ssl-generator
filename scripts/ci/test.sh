@@ -33,7 +33,7 @@ bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -subfoldername client -servi
 
 
 echo "Generate sharedFileStore"
-bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename sharedFileStore -rootcapass capass -keyalg rsa -keysize 3072 -keystoretype PKCS12 -keystorepass sharedfilestorekeystorepass -truststoretype JKS -truststorepass sharedfilestoretruststorepass -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Shared File Store" -servername localhost,test -alfrescoformat $ALFRESCO_FORMAT
+bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename sharedFileStore -rootcapass capass -keyalg rsa -keysize 3072 -validityduration 30 -keystoretype PKCS12 -keystorepass sharedfilestorekeystorepass -truststoretype JKS -truststorepass sharedfilestoretruststorepass -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Shared File Store" -servername localhost,test -alfrescoformat $ALFRESCO_FORMAT
 
 #Transform Router
 bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename transformRouter -alias transformRouter_client -role client -rootcapass capass -keystoretype JCEKS -keystorepass transformrouterclientpass -truststoretype JCEKS -truststorepass transformrouterclientpass -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Transform Router Client" -alfrescoformat $ALFRESCO_FORMAT
@@ -52,6 +52,7 @@ echo
 source ${SCRIPT_DIR}/test_utils.sh
 
 echo "Checking repository"
+validateValidityDays certificates/alfresco.cer 730
 validateKeyAndSignature keystores/alfresco/alfresco.truststore alfrescotruststorepass alfresco.ca "384-bit EC (secp384r1) key" "SHA384withECDSA"
 validateKeyAndSignature keystores/alfresco/alfresco.keystore alfrescokeystorepass repository "384-bit EC (secp384r1) key" "SHA384withECDSA"
 validateKeystore keystores/alfresco/alfresco.keystore alfrescokeystorepass JCEKS "repository" "ssl.alfresco.ca"
@@ -74,6 +75,7 @@ validateCertificate keystores/client/browser_client.keystore browserkeystorepass
 validateCertificate keystores/client/browser_client.keystore browserkeystorepass "Issuer: CN=Custom Alfresco CA, OU=Unknown, O=Alfresco Software Ltd., L=Maidenhead, ST=UK, C=GB"
 
 echo "Checking sharedFileStore"
+validateValidityDays certificates/sharedFileStore.cer 30
 validateKeyAndSignature keystores/sharedFileStore/sharedFileStore.keystore sharedfilestorekeystorepass sharedfilestore "3072-bit RSA key" "SHA384withECDSA"
 validateKeystore keystores/sharedFileStore/sharedFileStore.keystore sharedfilestorekeystorepass PKCS12 "sharedfilestore" "ssl.alfresco.ca"
 validateTruststore keystores/sharedFileStore/sharedFileStore.truststore sharedfilestoretruststorepass JKS "alfresco.ca"
@@ -113,6 +115,7 @@ echo "Checking weak RSA key sizes and unknown key algorithms are refused"
 expectFailure "run_ca.sh with RSA 2048" bash ${SCRIPT_DIR}/../../ssl-tool/run_ca.sh -keyalg rsa -keysize 2048 -keystorepass capass
 expectFailure "run_additional.sh with RSA 2048" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keyalg rsa -keysize 2048 -keystorepass weakpass -truststorepass weakpass
 expectFailure "run_additional.sh with a non numeric key size" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keyalg rsa -keysize big -keystorepass weakpass -truststorepass weakpass
+expectFailure "run_additional.sh with a validity of 0 days" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -validityduration 0 -keystorepass weakpass -truststorepass weakpass
 expectFailure "run_additional.sh with an unknown key algorithm" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keyalg dsa -keystorepass weakpass -truststorepass weakpass
 
 echo "Success"

@@ -59,6 +59,14 @@ function certExtension {
   fi
 }
 
+# Warns when a certificate valid for $1 days would outlive the CA certificate $2
+function warnIfCertificateOutlivesCa {
+  if ! openssl x509 -checkend $(( $1 * 86400 )) -noout -in $2 > /dev/null; then
+    echo "Warning: the certificate is valid for $1 days, but the CA certificate $2 expires earlier."
+    echo "Clients stop trusting the certificate when the CA certificate expires."
+  fi
+}
+
 # PASSWORD RELATED
 PASSWORD_PLACEHOLDER="password_placeholder"
 

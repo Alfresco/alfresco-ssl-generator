@@ -26,11 +26,10 @@ default_md        = sha384
 
 name_opt          = ca_default
 cert_opt          = ca_default
-default_days      = 375
+# Default validity of the certificates signed by the CA, in days
+default_days      = 730
 preserve          = no
 policy            = policy_strict
-
-default_days = 3650
 
 [ policy_strict ]
 # The root CA should only sign intermediate certificates that match.

@@ -24,6 +24,8 @@ echo
 source ${SCRIPT_DIR}/test_utils.sh
 
 echo "Checking repository"
+validateValidityDays certificates/repository.cer 730
+validateValidityDays ca/certs/ca.cert.pem 1
 validateKeyAndSignature keystores/alfresco/ssl.keystore keystorepass ssl.repo "384-bit EC (secp384r1) key" "SHA384withECDSA"
 validateKeystore keystores/alfresco/ssl.keystore keystorepass JCEKS "ssl.repo" "ssl.alfresco.ca"
 validateTruststore keystores/alfresco/ssl.truststore truststorepass JCEKS "alfresco.ca"
@@ -56,8 +58,10 @@ expectFailure "run.sh with RSA 2048" bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -k
 
 echo "Checking run.sh with -keyalg rsa"
 mkdir -p rsa
-(cd rsa && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keyalg rsa -keysize 3072 -keystoretype JCEKS -truststoretype JCEKS -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass encryption -alfrescoformat $ALFRESCO_FORMAT -cavalidityduration 1 > /dev/null)
+(cd rsa && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keyalg rsa -keysize 3072 -keystoretype JCEKS -truststoretype JCEKS -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass encryption -alfrescoformat $ALFRESCO_FORMAT > /dev/null)
 validateKeyAndSignature rsa/keystores/alfresco/ssl.keystore keystorepass ssl.repo "3072-bit RSA key" "SHA384withRSA"
 validateKeyAndSignature rsa/keystores/alfresco/ssl.truststore truststorepass alfresco.ca "3072-bit RSA key" "SHA384withRSA"
+validateValidityDays rsa/ca/certs/ca.cert.pem 1825
+validateValidityDays rsa/certificates/repository.cer 730
 
 echo "Success"

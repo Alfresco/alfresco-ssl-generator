@@ -29,6 +29,8 @@ ROLE="both"
 SERVICE_CERT_DNAME="/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Service"
 # Service server name, to be used as Alternative Name in the certificates
 SERVICE_SERVER_NAME=localhost
+# Validity of the certificate in days
+VALIDITY_DURATION=730
 
 # Root CA Password
 ROOT_CA_PASS=
@@ -87,6 +89,11 @@ function settingsBasedOnRole {
 function generate {
   echo "---Run Additional Script Execution for $SERVICE_NAME---"
 
+  if ! [[ "$VALIDITY_DURATION" =~ ^[0-9]+$ ]] || [ $VALIDITY_DURATION -lt 1 ]; then
+    echo "Validity of the certificate must be at least 1 day"
+    exit 1
+  fi
+
   if [ -z "$ROOT_CA_PASS" ]; then
     echo "Root CA password [parameter: rootcapass] is mandatory"
     exit 1
@@ -122,7 +129,8 @@ function generate {
   openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/$FILE_NAME.csr -keyout $CERTIFICATES_DIR/$FILE_NAME.key -subj "$SERVICE_CERT_DNAME"
 
   #Sign CSR with CA
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension $EXTENSION) -passin pass:$ROOT_CA_PASS -batch -notext \
+  warnIfCertificateOutlivesCa $VALIDITY_DURATION $CA_DIR/certs/ca.cert.pem
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension $EXTENSION) -days $VALIDITY_DURATION -passin pass:$ROOT_CA_PASS -batch -notext \
   -in $CERTIFICATES_DIR/$FILE_NAME.csr -out $CERTIFICATES_DIR/$FILE_NAME.cer
 
   #Export keystore with key and certificate
@@ -237,6 +245,11 @@ do
             SERVICE_CERT_DNAME="$2"
             shift
         ;;
+        # Validity of the certificate in days
+        -validityduration)
+            VALIDITY_DURATION="$2"
+            shift
+        ;;
         # DNS name for Service
         -servername)
             SERVICE_SERVER_NAME="$2"
@@ -263,6 +276,7 @@ do
             echo "  -truststoretype"
             echo "  -truststorepass"
             echo "  -certdname"
+            echo "  -validityduration"
             echo "  -servername"
             echo "  -alfrescoformat"
             exit 1

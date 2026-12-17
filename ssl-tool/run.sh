@@ -106,8 +106,10 @@ ZEPPELIN_KEYSTORES_DIR=keystores/zeppelin
 CLIENT_KEYSTORES_DIR=keystores/client
 CERTIFICATES_DIR=certificates
 
-#Root CA validity, left as 7300 for backwards compatibility
-CA_VALIDITY_DURATION=7300
+# Root CA validity in days (5 years)
+CA_VALIDITY_DURATION=1825
+# Validity of the certificates in days
+CERT_VALIDITY_DURATION=730
 
 # SCRIPT
 # Generates every keystore, trustore and certificate required for Alfresco SSL configuration
@@ -203,13 +205,14 @@ function generate {
         -subj "$CA_DNAME" \
         -passin pass:$KEYSTORE_PASS
   chmod 444 ca/certs/ca.cert.pem
+  warnIfCertificateOutlivesCa $CERT_VALIDITY_DURATION ca/certs/ca.cert.pem
 
   # Generate Server Certificate for Alfresco (issued by just generated CA)
   subjectAlternativeNames $ALFRESCO_SERVER_NAME
 
   openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/repository.csr -keyout $CERTIFICATES_DIR/repository.key -subj "$REPO_CERT_DNAME"
 
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension clientServer_cert) -passin pass:$KEYSTORE_PASS -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension clientServer_cert) -passin pass:$KEYSTORE_PASS -days $CERT_VALIDITY_DURATION -batch -notext \
   -in $CERTIFICATES_DIR/repository.csr -out $CERTIFICATES_DIR/repository.cer
 
   openssl pkcs12 -export -out $CERTIFICATES_DIR/repository.p12 -inkey $CERTIFICATES_DIR/repository.key \
@@ -220,7 +223,7 @@ function generate {
 
   openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/solr.csr -keyout $CERTIFICATES_DIR/solr.key -subj "$SOLR_CLIENT_CERT_DNAME"
 
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension clientServer_cert) -passin pass:$KEYSTORE_PASS -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension clientServer_cert) -passin pass:$KEYSTORE_PASS -days $CERT_VALIDITY_DURATION -batch -notext \
   -in $CERTIFICATES_DIR/solr.csr -out $CERTIFICATES_DIR/solr.cer
 
   openssl pkcs12 -export -out $CERTIFICATES_DIR/solr.p12 -inkey $CERTIFICATES_DIR/solr.key \
@@ -230,7 +233,7 @@ function generate {
   openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/browser.csr -keyout $CERTIFICATES_DIR/browser.key \
   -subj "$BROWSER_CLIENT_CERT_DNAME"
 
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension client_cert) -passin pass:$KEYSTORE_PASS -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension client_cert) -passin pass:$KEYSTORE_PASS -days $CERT_VALIDITY_DURATION -batch -notext \
   -in $CERTIFICATES_DIR/browser.csr -out $CERTIFICATES_DIR/browser.cer
 
   openssl pkcs12 -export -out $CERTIFICATES_DIR/browser.p12 -inkey $CERTIFICATES_DIR/browser.key \

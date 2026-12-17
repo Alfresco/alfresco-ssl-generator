@@ -245,8 +245,10 @@ function generate {
   openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension client_cert) -passin pass:$KEYSTORE_PASS -days $CERT_VALIDITY_DURATION -batch -notext \
   -in $CERTIFICATES_DIR/browser.csr -out $CERTIFICATES_DIR/browser.cer
 
+  # The macOS Keychain imports PKCS12 files only with 3DES encryption and a SHA-1 MAC
   openssl pkcs12 -export -out $CERTIFICATES_DIR/browser.p12 -inkey $CERTIFICATES_DIR/browser.key \
-  -in $CERTIFICATES_DIR/browser.cer -password pass:$KEYSTORE_PASS -certfile ca/certs/ca.cert.pem
+  -in $CERTIFICATES_DIR/browser.cer -password pass:$KEYSTORE_PASS -certfile ca/certs/ca.cert.pem \
+  -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
 
   #
   # SOLR

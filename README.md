@@ -118,6 +118,7 @@ The reasons:
 
 * In December 2026 the NSA asked to move faster to post-quantum cryptography. Its guidance does not approve elliptic curves other than P-384 and P-521. Many experts read this as a sign that 256-bit curves and RSA 2048 are weaker than we thought. Their advice for a private PKI is ML-DSA, or P-384 or RSA 3072 until ML-DSA is ready. See [Bruce Schneier](https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html) and [Filippo Valsorda](https://words.filippo.io/nsa-advisory/).
 * Java does not support ML-DSA certificates in TLS yet, so these scripts use P-384.
+* `client/browser.p12` is encrypted with 3DES and has a SHA-1 MAC, because the macOS Keychain does not import the newer AES format of OpenSSL 3. The file only carries the browser key to the user, and its password protects it.
 * DESede (Triple DES) is deprecated. ACS 7.0 and later use AES by default. The `classic` format keeps DESede, because it is the default of older ACS versions. Alfresco reads AES keys in both formats: to use `-enckeyalg AES` with `classic`, also set `encryption.keyAlgorithm=AES` and `encryption.cipherAlgorithm=AES/CBC/PKCS5Padding` in the Repository.
 
 These scripts do not choose the TLS key exchange. The Java runtime of each Alfresco service does. Hybrid post-quantum key exchange (`X25519MLKEM768`) is on by default in Java 25.0.5 and later, and it is planned for Java 21.0.14.

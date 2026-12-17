@@ -48,6 +48,12 @@ echo "Checking solr browser"
 validateKeystore keystores/client/browser.p12 keystorepass PKCS12 "1"
 validateCertificate keystores/client/browser.p12 keystorepass "Owner: CN=Custom Browser Client, OU=Unknown, O=Alfresco Software Ltd., ST=UK, C=GB"
 validateCertificate keystores/client/browser.p12 keystorepass "Issuer: CN=Custom Alfresco CA, OU=Unknown, O=Alfresco Software Ltd., L=Maidenhead, ST=UK, C=GB"
+# The macOS Keychain imports only 3DES encryption with a SHA-1 MAC
+BROWSER_P12_INFO=$(openssl pkcs12 -in keystores/client/browser.p12 -passin pass:keystorepass -info -noout 2>&1)
+if ! echo "$BROWSER_P12_INFO" | grep -q "^MAC: sha1" || echo "$BROWSER_P12_INFO" | grep -q "PBES2"; then
+  echo "browser.p12 must use 3DES encryption and a SHA-1 MAC"
+  exit 1
+fi
 
 echo "Checking sharedFileStore"
 validateKeystore keystores/sharedFileStore/sharedFileStore.keystore additionalkeystorepass PKCS12 "sharedfilestore" "ssl.alfresco.ca"

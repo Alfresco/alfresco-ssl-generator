@@ -410,8 +410,10 @@ openssl req %NEW_KEY_ARGS% -nodes -out %CERTIFICATES_DIR%/browser.csr -keyout %C
 openssl ca -config openssl.cnf -extensions client_cert%EXT_SUFFIX% -days %CERT_VALIDITY_DURATION% -passin pass:%KEYSTORE_PASS% -batch -notext ^
 -in %CERTIFICATES_DIR%/browser.csr -out %CERTIFICATES_DIR%/browser.cer
 
+REM The macOS Keychain imports PKCS12 files only with 3DES encryption and a SHA-1 MAC
 openssl pkcs12 -export -out %CERTIFICATES_DIR%/browser.p12 -inkey %CERTIFICATES_DIR%/browser.key ^
--in %CERTIFICATES_DIR%/browser.cer -password pass:%KEYSTORE_PASS% -certfile ca/certs/ca.cert.pem
+-in %CERTIFICATES_DIR%/browser.cer -password pass:%KEYSTORE_PASS% -certfile ca/certs/ca.cert.pem ^
+-keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
 
 
 REM ------------

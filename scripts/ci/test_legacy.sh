@@ -62,12 +62,14 @@ mkdir -p weak
 
 echo "Checking run.sh with -keysize and no -keyalg makes RSA keys"
 mkdir -p rsaimplied
-(cd rsaimplied && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keysize 4096 -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass encryption -alfrescoformat $ALFRESCO_FORMAT > /dev/null)
+(cd rsaimplied && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keysize 4096 -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass encryption -alfrescoformat $ALFRESCO_FORMAT -certvalidityduration 400 > /dev/null)
 validateKeyAndSignature rsaimplied/keystores/alfresco/ssl.keystore keystorepass ssl.repo "4096-bit RSA key" "SHA384withRSA"
+validateValidityDays rsaimplied/certificates/repository.cer 400
+(cd weak && expectFailureWithMessage "run.sh with a certificate validity of 0 days" "Validity of the certificates must be" bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -certvalidityduration 0)
 
-echo "Checking run.sh with -keyalg rsa"
+echo "Checking run.sh with -keyalg RSA, in upper case"
 mkdir -p rsa
-(cd rsa && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keyalg rsa -keysize 3072 -keystoretype JCEKS -truststoretype JCEKS -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass encryption -alfrescoformat $ALFRESCO_FORMAT > /dev/null)
+(cd rsa && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keyalg RSA -keysize 3072 -keystoretype JCEKS -truststoretype JCEKS -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass encryption -alfrescoformat $ALFRESCO_FORMAT > /dev/null)
 validateKeyAndSignature rsa/keystores/alfresco/ssl.keystore keystorepass ssl.repo "3072-bit RSA key" "SHA384withRSA"
 validateKeyAndSignature rsa/keystores/alfresco/ssl.truststore truststorepass alfresco.ca "3072-bit RSA key" "SHA384withRSA"
 validateValidityDays rsa/ca/certs/ca.cert.pem 1825
@@ -105,7 +107,7 @@ mkdir -p classic classicaes
 validateEncryption classic/keystores/alfresco/keystore encryption JCEKS "metadata"
 validatePropertyLine classic/keystores/alfresco/keystore-passwords.properties "metadata.algorithm=DESede"
 validatePropertyLine classic/keystores/alfresco/keystore-passwords.properties "metadata.password=metadata"
-(cd classicaes && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass metadata -alfrescoformat classic -enckeyalg AES > /dev/null)
+(cd classicaes && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass metadata -alfrescoformat classic -enckeyalg aes > /dev/null)
 validatePropertyLine classicaes/keystores/alfresco/keystore-passwords.properties "metadata.algorithm=AES"
 
 echo "Success"

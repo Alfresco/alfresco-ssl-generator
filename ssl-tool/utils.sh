@@ -6,7 +6,7 @@ KEYSTORES_DIR=keystores
 CERTIFICATES_DIR=certificates
 
 # KEY ALGORITHM
-# Smallest RSA modulus accepted for new keys. RSA 2048 is no longer a safe default.
+# Smallest RSA modulus accepted for new keys.
 MIN_RSA_KEY_SIZE=3072
 
 function checkRsaKeySize {
@@ -17,7 +17,7 @@ function checkRsaKeySize {
   fi
 }
 
-# Accepted values for -keyalg: ec (ECDSA P-384) or rsa (RSA with -keysize bits).
+# Accepted values for -keyalg, in any case: ec (ECDSA P-384) or rsa (RSA with -keysize bits).
 # Without -keyalg, the key is ECDSA P-384, or RSA when -keysize is given.
 # Callers leave KEY_ALG and KEY_SIZE empty when the parameters are not given.
 function checkKeyAlgorithm {
@@ -28,6 +28,7 @@ function checkKeyAlgorithm {
       KEY_ALG=ec
     fi
   fi
+  KEY_ALG=$(echo "$KEY_ALG" | tr '[:upper:]' '[:lower:]')
   case "$KEY_ALG" in
     ec)
       if [ -n "$KEY_SIZE" ]; then
@@ -91,7 +92,7 @@ function warnIfCertificateOutlivesCa {
 
 # METADATA ENCRYPTION KEY
 # Sets ENC_KEY_ALG, the keytool arguments for the metadata encryption key.
-# ENC_KEY_ALGORITHM is AES (AES-256) or DESede. When empty, it follows the Repository default of
+# ENC_KEY_ALGORITHM is AES (AES-256) or DESede, in any case. When empty, it follows the Repository default of
 # format $1: AES for "current" (ACS 7.0+), DESede for "classic" (older ACS versions).
 function resolveEncryptionKeyAlgorithm {
   if [ -z "$ENC_KEY_ALGORITHM" ]; then
@@ -101,6 +102,10 @@ function resolveEncryptionKeyAlgorithm {
       ENC_KEY_ALGORITHM=DESede
     fi
   fi
+  case $(echo "$ENC_KEY_ALGORITHM" | tr '[:upper:]' '[:lower:]') in
+    aes) ENC_KEY_ALGORITHM=AES ;;
+    desede) ENC_KEY_ALGORITHM=DESede ;;
+  esac
   if [ "$ENC_KEY_ALGORITHM" == "AES" ]; then
     ENC_KEY_ALG="-keyalg AES -keysize 256"
   elif [ "$ENC_KEY_ALGORITHM" == "DESede" ]; then

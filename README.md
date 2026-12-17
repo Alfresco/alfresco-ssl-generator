@@ -109,7 +109,7 @@ The scripts use these defaults for new keystores and truststores:
 |-|-|-|
 | Key of the CA and of the certificates | ECDSA P-384 | `-keyalg rsa` with `-keysize 3072` or more |
 | Signature of the certificates | SHA-384 | none |
-| Validity of the certificates | 730 days | `-validityduration` (`run_additional`) |
+| Validity of the certificates | 730 days | `-certvalidityduration` (`run`), `-validityduration` (`run_additional`) |
 | Validity of the CA | 1825 days | `-cavalidityduration`, `-validityduration` |
 | Passwords of `run` | random, written to `keystores/passwords.properties` | `-keystorepass`, `-truststorepass`, `-encstorepass`, `-encmetadatapass` |
 | Metadata encryption key | AES-256 (`current` format), DESede (`classic` format) | `-enckeyalg AES`, `-enckeyalg DESede` |
@@ -153,6 +153,7 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -solrservername       | SOLR_SERVER_NAME      | DNS Name for SOLR Server     | Any string, `localhost` by default        |
 | -alfrescoformat       | ALFRESCO_FORMAT       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
 | -cavalidityduration   | CA_VALIDITY_DURATION  | Validity duration of the Root CA in days | Positive integer, `1825` by default |
+| -certvalidityduration | CERT_VALIDITY_DURATION | Validity duration of the certificates in days | Positive integer, `730` by default |
 
 `run.sh` has no default passwords. When a password parameter is not set, `run.sh` generates a random password and writes it to `keystores/passwords.properties`, a file readable only by its owner. Keep this file in a safe place, because the Alfresco services need these passwords.
 
@@ -170,7 +171,7 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -servicename          | Service name, will be used for keystore file name and key alias | Any string, by default `encryption`        |
 | -subfoldername        | Name of a subfolder where the *encryption* keystore will be placed | Any string, by default the same as value of `servicename` parameter        |
 | -encstorepass         | Password for the *encryption* keystore | Any string between 6 to 1023 characters, if not provided a prompt will be displayed        |
-| -encmetadatapass      | Password for the *encryption* metadata | Any string between 6 to 1023 characters, if not provided a prompt will be displayed        |
+| -encmetadatapass      | Password for the *encryption* metadata. Ignored for the `current` format, where the key uses the `-encstorepass` password | Any string between 6 to 1023 characters, if not provided a prompt will be displayed (`classic` format only) |
 | -enckeyalg            | Algorithm of the metadata *encryption* key | `AES` (AES-256) or `DESede`. By default `AES` for `current` and `DESede` for `classic` |
 | -alfrescoformat       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
 
@@ -193,7 +194,7 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -validityduration     | Validity duration of the certificate in days | Positive integer, `730` by default |
 | -alfrescoformat       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
 
-Certificates signed by `run.sh` are valid for 730 days. A certificate cannot be trusted after its CA certificate expires, so `run_additional` prints a warning when the certificate would outlive the CA. Plan a rotation before the certificates expire: create new keystores and truststores, then restart the services.
+Certificates signed by `run.sh` are valid for 730 days by default (`-certvalidityduration`). A certificate cannot be trusted after its CA certificate expires, so `run_additional` prints a warning when the certificate would outlive the CA. Plan a rotation before the certificates expire: create new keystores and truststores, then restart the services.
 
 When using Alfresco on an internal network, each server should have a different name. This names can be configured on the parameters named as `*servername`. In order to avoid browser complains about certificates, it's recommended to include the name of the server as `Alternative Name` in the certificate. This should be at least required for SOLR Web Console, as this application is only available in `https` when using this configuration. If you are working under a Web Proxy, use the name of this proxy for the `*servername` parameters.
 Scripts have been updated to handle multiple Service Alternative Names. To provide multiple of them seperate them with `,`, example: `-servername localhost,additionalSAN`. For Windows variant the value needs to be enclosed in double quotes.
@@ -440,6 +441,8 @@ $ docker run -v $PWD/keystores:/keystores -e KEY_ALG=rsa -e KEY_SIZE=3072 -e ALF
 ```
 
 Note that when `keystores` folder is not empty, the program exists without producing any keystore or truststore.
+
+The container runs as `root`. After the generation, the files in each mounted folder get the owner and group of that folder, so the host user can read `passwords.properties`.
 
 
 ### Docker Compose

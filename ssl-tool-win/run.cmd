@@ -223,12 +223,29 @@ IF NOT "%1"=="" (
     SHIFT
     GOTO loop
   )
+  REM Validity of the certificates signed by the Root CA, in days
+  IF "%1"=="-certvalidityduration" (
+    SHIFT
+    SET CERT_VALIDITY_DURATION=%~2
+    SHIFT
+    GOTO loop
+  )
   ECHO "An invalid parameter was received: %1"
   EXIT /b 1
 )
 
 CALL ./utils_key_algorithm.cmd
 IF ERRORLEVEL 1 EXIT /b 1
+
+ECHO %CERT_VALIDITY_DURATION%| findstr /R "^[1-9][0-9]*$" >nul
+IF ERRORLEVEL 1 (
+  ECHO Validity of the certificates must be at least 1 day
+  EXIT /b 1
+)
+REM SET /A uses 32-bit integers: more than 24855 days in seconds does not fit
+ECHO %CERT_VALIDITY_DURATION%| findstr /R "^[0-9][0-9][0-9][0-9][0-9][0-9]" >nul
+IF NOT ERRORLEVEL 1 GOTO :validityTooLong
+IF %CERT_VALIDITY_DURATION% GTR 24855 GOTO :validityTooLong
 
 REM Folder where keystores, truststores and cerfiticates are generated
 SET KEYSTORES_DIR=keystores
@@ -253,6 +270,8 @@ IF NOT DEFINED ENC_KEY_ALGORITHM (
     SET ENC_KEY_ALGORITHM=DESede
   )
 )
+IF /I "%ENC_KEY_ALGORITHM%" == "AES" SET ENC_KEY_ALGORITHM=AES
+IF /I "%ENC_KEY_ALGORITHM%" == "DESede" SET ENC_KEY_ALGORITHM=DESede
 IF "%ENC_KEY_ALGORITHM%" == "AES" (
   SET ENC_KEY_ALG=-keyalg AES -keysize 256
 ) ELSE IF "%ENC_KEY_ALGORITHM%" == "DESede" (
@@ -556,3 +575,7 @@ IF DEFINED SERVICE_SERVER_NAME (
 )
 endlocal
 GOTO :eof
+
+:validityTooLong
+ECHO Validity of the certificates must be at most 24855 days, received: %CERT_VALIDITY_DURATION%
+EXIT /b 1

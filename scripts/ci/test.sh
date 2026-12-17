@@ -33,7 +33,7 @@ bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -subfoldername client -servi
 
 
 echo "Generate sharedFileStore"
-bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename sharedFileStore -rootcapass capass -keyalg rsa -keysize 3072 -validityduration 30 -keystoretype PKCS12 -keystorepass sharedfilestorekeystorepass -truststoretype JKS -truststorepass sharedfilestoretruststorepass -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Shared File Store" -servername localhost,test -alfrescoformat $ALFRESCO_FORMAT
+bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename sharedFileStore -rootcapass capass -keyalg RSA -keysize 3072 -validityduration 30 -keystoretype PKCS12 -keystorepass sharedfilestorekeystorepass -truststoretype JKS -truststorepass sharedfilestoretruststorepass -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Shared File Store" -servername localhost,test -alfrescoformat $ALFRESCO_FORMAT
 
 #Transform Router
 bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename transformRouter -alias transformRouter_client -role client -rootcapass capass -keystoretype JCEKS -keystorepass transformrouterclientpass -truststoretype JCEKS -truststorepass transformrouterclientpass -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Transform Router Client" -alfrescoformat $ALFRESCO_FORMAT
@@ -125,9 +125,20 @@ echo "Checking run_encryption.sh in classic format"
 bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername classicDefault -servicename encryption -encstorepass encryptionpass -encmetadatapass metadatapass -alfrescoformat classic
 validateEncryption keystores/classicDefault/encryption.keystore encryptionpass JCEKS "metadata"
 validatePropertyLine keystores/classicDefault/encryption-keystore-passwords.properties "metadata.algorithm=DESede"
-bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername classicAes -servicename encryption -encstorepass encryptionpass -encmetadatapass metadatapass -alfrescoformat classic -enckeyalg AES
+bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername classicAes -servicename encryption -encstorepass encryptionpass -encmetadatapass metadatapass -alfrescoformat classic -enckeyalg aes
 validateEncryption keystores/classicAes/encryption.keystore encryptionpass JCEKS "metadata"
 validatePropertyLine keystores/classicAes/encryption-keystore-passwords.properties "metadata.algorithm=AES"
+echo "Checking run_encryption.sh in current format uses the keystore password for the metadata key"
+output=$(bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername currentKeyPass -servicename encryption -encstorepass encryptionpass -encmetadatapass metadatapass -alfrescoformat current 2>&1)
+if ! grep -qF "Warning: -encmetadatapass is ignored" <<< "$output"; then
+  echo "Expected a warning for -encmetadatapass in current format, found:"
+  echo "$output"
+  exit 1
+fi
+validateEncryption keystores/currentKeyPass/encryption.keystore encryptionpass PKCS12 "metadata"
+# No prompt for the metadata password: stdin is empty
+bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername currentNoKeyPass -servicename encryption -encstorepass encryptionpass -alfrescoformat current < /dev/null > /dev/null
+validateEncryption keystores/currentNoKeyPass/encryption.keystore encryptionpass PKCS12 "metadata"
 expectFailureWithMessage "run_encryption.sh with an unknown key algorithm" "Unsupported encryption key algorithm" bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername bad -encstorepass encryptionpass -encmetadatapass metadatapass -enckeyalg RC4
 
 echo "Success"

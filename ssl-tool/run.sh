@@ -483,6 +483,11 @@ do
             CA_VALIDITY_DURATION="$2"
             shift
         ;;
+        # Validity of the certificates signed by the Root CA, in days
+        -certvalidityduration)
+            CERT_VALIDITY_DURATION="$2"
+            shift
+        ;;
         *)
             echo "An invalid parameter was received: $1"
             echo "Allowed parameters:"
@@ -505,6 +510,7 @@ do
             echo "  -enckeyalg"
             echo "  -alfrescoformat"
             echo "  -cavalidityduration"
+            echo "  -certvalidityduration"
             exit 1
         ;;
     esac
@@ -513,6 +519,10 @@ done
 
 # Generating keystores, truststores and certificates
 checkKeyAlgorithm
+if ! [[ "$CERT_VALIDITY_DURATION" =~ ^[0-9]+$ ]] || [ $CERT_VALIDITY_DURATION -lt 1 ]; then
+  echo "Validity of the certificates must be at least 1 day"
+  exit 1
+fi
 generatePasswordIfEmpty KEYSTORE_PASS keystore.password
 generatePasswordIfEmpty TRUSTSTORE_PASS truststore.password
 generatePasswordIfEmpty ENC_STORE_PASS encryption.keystore.password

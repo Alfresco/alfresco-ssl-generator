@@ -33,7 +33,8 @@ ENV ALFRESCO_VERSION=enterprise \
     ALFRESCO_SERVER_NAME=localhost \
     SOLR_SERVER_NAME=localhost \
     ALFRESCO_FORMAT=current \
-    CA_VALIDITY_DURATION=1825
+    CA_VALIDITY_DURATION=1825 \
+    CERT_VALIDITY_DURATION=730
 
 # Exposing working folders:
 # - keystores folder, where generated keystores, truststores and password files are produced
@@ -41,7 +42,9 @@ ENV ALFRESCO_VERSION=enterprise \
 # - certificates folder, that includes private and public keys generated
 VOLUME ["/tmp/keystores", "/tmp/ca", "/tmp/certificates"]
 
-# Generating keystores, truststores and password files
+# Generating keystores, truststores and password files.
+# run.sh runs as root, so the copied files get the owner and group of each mounted folder.
+# Without this, the host user cannot read the passwords file, which has mode 600.
 CMD ["sh", "-c", "[ \"$(ls -A /tmp/keystores)\" ] && echo \"Keystores folder is populated. Skipping generation...\" || \
 ./run.sh \
 -alfrescoversion $ALFRESCO_VERSION \
@@ -62,7 +65,9 @@ ${ENC_METADATA_PASS:+-encmetadatapass $ENC_METADATA_PASS} \
 -solrservername \"$SOLR_SERVER_NAME\" \
 -alfrescoformat \"$ALFRESCO_FORMAT\" \
 -cavalidityduration $CA_VALIDITY_DURATION \
+-certvalidityduration $CERT_VALIDITY_DURATION \
 ${ENC_KEY_ALGORITHM:+-enckeyalg $ENC_KEY_ALGORITHM} \
 && cp -r /keystores /tmp/ \
 && cp -r /ca /tmp/ \
-&& cp -r /certificates /tmp/"]
+&& cp -r /certificates /tmp/ \
+&& for DIR in /keystores /ca /certificates /tmp/keystores /tmp/ca /tmp/certificates; do chown -R --reference=$DIR $DIR; done"]

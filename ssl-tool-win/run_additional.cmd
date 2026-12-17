@@ -104,7 +104,6 @@ IF NOT "%1"=="" (
     SHIFT
     GOTO loop
   )
-  REM 2048, 4096, ...
   REM ec for ECDSA P-384, the default, or rsa
   IF "%1"=="-keyalg" (
     SHIFT
@@ -112,6 +111,7 @@ IF NOT "%1"=="" (
     SHIFT
     GOTO loop
   )
+  REM 3072, 4096, ... (RSA only)
   IF "%1"=="-keysize" (
     SHIFT
     SET KEY_SIZE=%2
@@ -213,6 +213,10 @@ IF ERRORLEVEL 1 (
   ECHO Validity of the certificate must be at least 1 day
   EXIT /b 1
 )
+REM SET /A uses 32-bit integers: more than 24855 days in seconds does not fit
+ECHO %VALIDITY_DURATION%| findstr /R "^[0-9][0-9][0-9][0-9][0-9][0-9]" >nul
+IF NOT ERRORLEVEL 1 GOTO :validityTooLong
+IF %VALIDITY_DURATION% GTR 24855 GOTO :validityTooLong
 
 IF "%ROOT_CA_PASS%" == "" (
   ECHO Root CA password [parameter: rootcapass] is mandatory
@@ -340,3 +344,7 @@ CALL ./utils_password_prompt.cmd "[service name] %SERVICE_NAME%, [role] %ROLE%, 
 IF ERRORLEVEL 1 ( EXIT /b 1 )
 SET TRUSTSTORE_PASS=!PASSWORD!
 GOTO :eof
+
+:validityTooLong
+ECHO Validity of the certificate must be at most 24855 days, received: %VALIDITY_DURATION%
+EXIT /b 1

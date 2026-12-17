@@ -7,7 +7,7 @@ REM   EC_KEY_OPTS: openssl options for ECDSA P-384 keys with a named curve. Java
 REM     explicit curve parameters, which OpenSSL 1.0.x writes by default
 REM   NEW_KEY_ARGS: arguments for "openssl req" to create a new private key
 REM   EXT_SUFFIX: suffix of the openssl.cnf extension section, "_ec" for ECDSA keys
-REM Accepted values for -keyalg: ec for ECDSA P-384, or rsa for RSA with -keysize bits, at least 3072
+REM Accepted values for -keyalg, in any case: ec for ECDSA P-384, or rsa for RSA with -keysize bits, at least 3072
 
 SET "EC_KEY_OPTS=-pkeyopt ec_paramgen_curve:P-384 -pkeyopt ec_param_enc:named_curve"
 IF NOT DEFINED KEY_ALG (
@@ -17,6 +17,8 @@ IF NOT DEFINED KEY_ALG (
     SET KEY_ALG=ec
   )
 )
+IF /I "%KEY_ALG%"=="ec" SET KEY_ALG=ec
+IF /I "%KEY_ALG%"=="rsa" SET KEY_ALG=rsa
 IF "%KEY_ALG%"=="ec" (
   IF DEFINED KEY_SIZE ECHO Warning: -keysize %KEY_SIZE% is ignored, ECDSA keys always use the P-384 curve.
   SET "NEW_KEY_ARGS=-newkey ec %EC_KEY_OPTS%"

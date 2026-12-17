@@ -109,6 +109,8 @@ IF NOT DEFINED ENC_KEY_ALGORITHM (
     SET ENC_KEY_ALGORITHM=DESede
   )
 )
+IF /I "%ENC_KEY_ALGORITHM%" == "AES" SET ENC_KEY_ALGORITHM=AES
+IF /I "%ENC_KEY_ALGORITHM%" == "DESede" SET ENC_KEY_ALGORITHM=DESede
 IF "%ENC_KEY_ALGORITHM%" == "AES" (
   SET ENC_KEY_ALG=-keyalg AES -keysize 256
 ) ELSE IF "%ENC_KEY_ALGORITHM%" == "DESede" (
@@ -129,8 +131,14 @@ setlocal enabledelayedexpansion
 
 CALL :readKeystorePassword
 IF ERRORLEVEL 1 ( EXIT /b 1 )
-CALL :readKeyPassword
-IF ERRORLEVEL 1 ( EXIT /b 1 )
+REM The "current" metadata keystore is PKCS12, where keytool uses the store password for the key too
+IF "%ALFRESCO_FORMAT%" == "current" (
+  IF NOT "!KEY_PASS!" == "password_placeholder" IF NOT "!KEY_PASS!" == "!KEYSTORE_PASS!" ECHO Warning: -encmetadatapass is ignored for the "current" format. The metadata key uses the -encstorepass password.
+  SET "KEY_PASS=!KEYSTORE_PASS!"
+) ELSE (
+  CALL :readKeyPassword
+  IF ERRORLEVEL 1 ( EXIT /b 1 )
+)
 
 REM Generate Encryption Secret Key
 keytool -genseckey -alias metadata -keypass !KEY_PASS! -storepass !KEYSTORE_PASS! -keystore %DESTINATION_DIR%\%SERVICE_NAME%.keystore ^

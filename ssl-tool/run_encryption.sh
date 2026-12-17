@@ -62,7 +62,15 @@ function generate {
   fi
 
   readKeystorePassword
-  readKeyPassword
+  # The "current" metadata keystore is PKCS12, where keytool uses the store password for the key too
+  if [ "$ALFRESCO_FORMAT" == "current" ]; then
+    if [ "$KEY_PASS" != "$PASSWORD_PLACEHOLDER" ] && [ "$KEY_PASS" != "$KEYSTORE_PASS" ]; then
+      echo "Warning: -encmetadatapass is ignored for the \"current\" format. The metadata key uses the -encstorepass password."
+    fi
+    KEY_PASS=$KEYSTORE_PASS
+  else
+    readKeyPassword
+  fi
 
   # Generate Encryption Secret Key
   keytool -genseckey -alias metadata -keypass $KEY_PASS -storepass $KEYSTORE_PASS -keystore ${DESTINATION_DIR}/$SERVICE_NAME.keystore \

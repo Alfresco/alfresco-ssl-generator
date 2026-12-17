@@ -74,10 +74,11 @@ SET CA_SERVER_NAME=localhost
 SET ALFRESCO_SERVER_NAME=localhost
 SET SOLR_SERVER_NAME=localhost
 
-REM Key algorithm for new keys: ec for ECDSA P-384, or rsa
-SET KEY_ALG=ec
-REM RSA key length (3072, 4096), at least 3072. Used only with -keyalg rsa
-SET KEY_SIZE=3072
+REM Key algorithm for new keys: ec for ECDSA P-384, or rsa.
+REM When not set: ec, or rsa when KEY_SIZE is set
+SET KEY_ALG=
+REM RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+SET KEY_SIZE=
 
 REM Keystore format (PKCS12, JKS, JCEKS)
 SET KEYSTORE_TYPE=JCEKS
@@ -99,8 +100,9 @@ SET CA_VALIDITY_DURATION=1825
 REM Validity of the certificates in days
 SET CERT_VALIDITY_DURATION=730
 
-REM Metadata encryption key algorithm: AES for AES-256, or DESede
-SET ENC_KEY_ALGORITHM=AES
+REM Metadata encryption key algorithm: AES for AES-256, or DESede.
+REM When not set: AES for "current" format, DESede for "classic" format
+SET ENC_KEY_ALGORITHM=
 
 REM Parse params from command line
 :loop
@@ -243,11 +245,19 @@ IF "%ALFRESCO_FORMAT%" == "current" (
   SET ENC_STORE_TYPE=JCEKS
 )
 
-REM Key algorithm: AES-256 for both formats. DESede only when asked for, to match an existing installation
+REM Key algorithm: AES-256 for "current", DESede for "classic", unless -enckeyalg is given
+IF NOT DEFINED ENC_KEY_ALGORITHM (
+  IF "%ALFRESCO_FORMAT%" == "current" (
+    SET ENC_KEY_ALGORITHM=AES
+  ) ELSE (
+    SET ENC_KEY_ALGORITHM=DESede
+  )
+)
 IF "%ENC_KEY_ALGORITHM%" == "AES" (
   SET ENC_KEY_ALG=-keyalg AES -keysize 256
 ) ELSE IF "%ENC_KEY_ALGORITHM%" == "DESede" (
-  ECHO Warning: DESede, Triple DES, is deprecated. Use it only to match the metadata encryption key of an existing installation.
+  ECHO Warning: DESede, Triple DES, is deprecated. Use it only for ACS versions before 7.0, or to match the metadata encryption key of an existing installation.
+  ECHO For an AES-256 key use -enckeyalg AES, and set encryption.keyAlgorithm=AES and encryption.cipherAlgorithm=AES/CBC/PKCS5Padding in the Repository.
   SET ENC_KEY_ALG=-keyalg DESede
 ) ELSE (
   ECHO Unsupported encryption key algorithm %ENC_KEY_ALGORITHM%, valid values are AES/DESede
@@ -274,7 +284,11 @@ IF NOT EXIST "%KEYSTORES_DIR%" (
 REM Generate a random password for each password that is not set
 IF NOT DEFINED KEYSTORE_PASS CALL :generatePassword KEYSTORE_PASS keystore.password
 IF NOT DEFINED TRUSTSTORE_PASS CALL :generatePassword TRUSTSTORE_PASS truststore.password
+SET ENC_STORE_PASS_GENERATED=
+IF NOT DEFINED ENC_STORE_PASS SET ENC_STORE_PASS_GENERATED=true
 IF NOT DEFINED ENC_STORE_PASS CALL :generatePassword ENC_STORE_PASS encryption.keystore.password
+REM The "current" metadata keystore is PKCS12, where keytool uses the store password for the key too
+IF "%ALFRESCO_FORMAT%" == "current" CALL :useStorePasswordForMetadata
 IF NOT DEFINED ENC_METADATA_PASS CALL :generatePassword ENC_METADATA_PASS encryption.metadata.password
 IF EXIST "%KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%" (
   icacls "%KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%" /inheritance:r /grant:r "%USERNAME%:F" >nul
@@ -327,7 +341,7 @@ TYPE nul > ca\index.txt
 ECHO 1000 > ca\serial
 
 IF "%KEY_ALG%"=="ec" (
-  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -aes256 -pass pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem
+  openssl genpkey -algorithm EC %EC_KEY_OPTS% -aes256 -pass pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem
 ) ELSE (
   openssl genrsa -aes256 -passout pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem %KEY_SIZE%
 )
@@ -341,7 +355,12 @@ openssl req -config openssl.cnf ^
       -passin pass:%KEYSTORE_PASS%
 
 SET /A CERT_VALIDITY_SECONDS=%CERT_VALIDITY_DURATION%*86400
-openssl x509 -checkend %CERT_VALIDITY_SECONDS% -noout -in ca\certs\ca.cert.pem >nul || ECHO Warning: the certificates are valid for %CERT_VALIDITY_DURATION% days, but the CA certificate expires earlier.
+openssl x509 -noout -in ca\certs\ca.cert.pem >nul 2>&1
+IF ERRORLEVEL 1 (
+  ECHO Warning: cannot read the CA certificate ca\certs\ca.cert.pem, so its expiry date is not checked.
+) ELSE (
+  openssl x509 -checkend %CERT_VALIDITY_SECONDS% -noout -in ca\certs\ca.cert.pem >nul || ECHO Warning: the certificates are valid for %CERT_VALIDITY_DURATION% days, but the CA certificate expires earlier.
+)
 
 REM Generate Server Certificate for Alfresco (issued by just generated CA)
 CALL :subjectAlternativeNames %ALFRESCO_SERVER_NAME%
@@ -498,6 +517,13 @@ IF EXIST "%KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%" (
   ECHO Generated passwords were written to %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
 )
 
+GOTO :eof
+
+REM Uses the encryption keystore password for the metadata key, and records it when it was generated
+:useStorePasswordForMetadata
+IF DEFINED ENC_METADATA_PASS IF NOT "%ENC_METADATA_PASS%"=="%ENC_STORE_PASS%" ECHO Warning: -encmetadatapass is ignored for the "current" format. The metadata key uses the -encstorepass password.
+IF NOT DEFINED ENC_METADATA_PASS IF DEFINED ENC_STORE_PASS_GENERATED ECHO encryption.metadata.password=%ENC_STORE_PASS%>> %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
+SET ENC_METADATA_PASS=%ENC_STORE_PASS%
 GOTO :eof
 
 REM Sets variable %1 to a random password and records it with property name %2

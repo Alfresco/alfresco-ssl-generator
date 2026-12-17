@@ -79,10 +79,11 @@ CA_SERVER_NAME=localhost
 ALFRESCO_SERVER_NAME=localhost
 SOLR_SERVER_NAME=localhost
 
-# Key algorithm for new keys: ec (ECDSA P-384) or rsa
-KEY_ALG=ec
-# RSA key length (3072, 4096), at least 3072. Used only with -keyalg rsa
-KEY_SIZE=3072
+# Key algorithm for new keys: ec (ECDSA P-384) or rsa.
+# When empty: ec, or rsa when KEY_SIZE is set
+KEY_ALG=
+# RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+KEY_SIZE=
 
 # Keystore format (PKCS12, JKS, JCEKS)
 KEYSTORE_TYPE=JCEKS
@@ -100,8 +101,9 @@ ENC_METADATA_PASS=
 GENERATED_PASSWORDS_FILE=passwords.properties
 GENERATED_PASSWORDS=
 
-# Metadata encryption key algorithm: AES (AES-256) or DESede
-ENC_KEY_ALGORITHM=AES
+# Metadata encryption key algorithm: AES (AES-256) or DESede.
+# When empty: AES for "current" format, DESede for "classic" format
+ENC_KEY_ALGORITHM=
 
 # Folder where keystores, truststores and cerfiticates are generated
 KEYSTORES_DIR=keystores
@@ -127,16 +129,8 @@ function generate {
     ENC_STORE_TYPE=JCEKS
   fi
 
-  # Key algorithm: AES-256 for both formats. DESede only when asked for, to match an existing installation
-  if [ "$ENC_KEY_ALGORITHM" == "AES" ]; then
-    ENC_KEY_ALG="-keyalg AES -keysize 256"
-  elif [ "$ENC_KEY_ALGORITHM" == "DESede" ]; then
-    echo "Warning: DESede (Triple DES) is deprecated. Use it only to match the metadata encryption key of an existing installation."
-    ENC_KEY_ALG="-keyalg DESede"
-  else
-    echo "Unsupported encryption key algorithm $ENC_KEY_ALGORITHM, valid values are AES/DESede"
-    exit 1
-  fi
+  # Key algorithm: AES-256 for "current", DESede for "classic", unless -enckeyalg is given
+  resolveEncryptionKeyAlgorithm $ALFRESCO_FORMAT
 
   # If target folder for Keystores is not empty, skip generation
   if [ "$(ls -A $KEYSTORES_DIR)" ]; then
@@ -186,6 +180,12 @@ function generate {
     mkdir -p $CERTIFICATES_DIR
   else
     rm -rf $CERTIFICATES_DIR/*
+  fi
+
+  # Write generated passwords before any store exists, so a failed run does not leave stores with unknown passwords
+  if [ -n "$GENERATED_PASSWORDS" ]; then
+    (umask 077 && printf "%b" "$GENERATED_PASSWORDS" > $KEYSTORES_DIR/$GENERATED_PASSWORDS_FILE)
+    echo "Generated passwords were written to $KEYSTORES_DIR/$GENERATED_PASSWORDS_FILE"
   fi
 
   #
@@ -373,14 +373,6 @@ function generate {
     fi
   fi
 
-  #
-  # Generated passwords
-  #
-  if [ -n "$GENERATED_PASSWORDS" ]; then
-    (umask 077 && printf "%b" "$GENERATED_PASSWORDS" > $KEYSTORES_DIR/$GENERATED_PASSWORDS_FILE)
-    echo "Generated passwords were written to $KEYSTORES_DIR/$GENERATED_PASSWORDS_FILE"
-  fi
-
 }
 
 # Sets variable $1 to a random password when it is empty, and records it with property name $2
@@ -406,7 +398,7 @@ do
             KEY_ALG=$2
             shift
         ;;
-        # 3072, 4096, ... (only for -keyalg rsa)
+        # 3072, 4096, ... (RSA only; without -keyalg it selects RSA)
         -keysize)
             KEY_SIZE=$2
             shift
@@ -476,7 +468,7 @@ do
             SOLR_SERVER_NAME="$2"
             shift
         ;;
-        # Metadata encryption key algorithm: AES (default) or DESede
+        # Metadata encryption key algorithm: AES (default for "current") or DESede (default for "classic")
         -enckeyalg)
             ENC_KEY_ALGORITHM="$2"
             shift
@@ -524,5 +516,15 @@ checkKeyAlgorithm
 generatePasswordIfEmpty KEYSTORE_PASS keystore.password
 generatePasswordIfEmpty TRUSTSTORE_PASS truststore.password
 generatePasswordIfEmpty ENC_STORE_PASS encryption.keystore.password
+# The "current" metadata keystore is PKCS12, where keytool uses the store password for the key too
+if [ "$ALFRESCO_FORMAT" == "current" ]; then
+  if [ -n "$ENC_METADATA_PASS" ] && [ "$ENC_METADATA_PASS" != "$ENC_STORE_PASS" ]; then
+    echo "Warning: -encmetadatapass is ignored for the \"current\" format. The metadata key uses the -encstorepass password."
+  fi
+  if [ -z "$ENC_METADATA_PASS" ] && [[ "$GENERATED_PASSWORDS" == *"encryption.keystore.password="* ]]; then
+    GENERATED_PASSWORDS="${GENERATED_PASSWORDS}encryption.metadata.password=$ENC_STORE_PASS\n"
+  fi
+  ENC_METADATA_PASS=$ENC_STORE_PASS
+fi
 generatePasswordIfEmpty ENC_METADATA_PASS encryption.metadata.password
 generate

@@ -45,10 +45,11 @@ SET VALIDITY_DURATION=730
 
 REM Root CA Password
 SET ROOT_CA_PASS=
-REM Key algorithm for new keys: ec for ECDSA P-384, or rsa
-SET KEY_ALG=ec
-REM RSA key length (3072, 4096), at least 3072. Used only with -keyalg rsa
-SET KEY_SIZE=3072
+REM Key algorithm for new keys: ec for ECDSA P-384, or rsa.
+REM When not set: ec, or rsa when KEY_SIZE is set
+SET KEY_ALG=
+REM RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+SET KEY_SIZE=
 REM Keystore format (PKCS12, JKS, JCEKS)
 SET KEYSTORE_TYPE=JCEKS
 REM Default password for keystore and private key
@@ -274,7 +275,12 @@ openssl req %NEW_KEY_ARGS% -nodes -out %CERTIFICATES_DIR%\%FILE_NAME%.csr -keyou
 
 REM Sign CSR with CA
 SET /A VALIDITY_SECONDS=%VALIDITY_DURATION%*86400
-openssl x509 -checkend %VALIDITY_SECONDS% -noout -in %CA_DIR%\certs\ca.cert.pem >nul || ECHO Warning: the certificate is valid for %VALIDITY_DURATION% days, but the CA certificate expires earlier.
+openssl x509 -noout -in %CA_DIR%\certs\ca.cert.pem >nul 2>&1
+IF ERRORLEVEL 1 (
+  ECHO Warning: cannot read the CA certificate %CA_DIR%\certs\ca.cert.pem, so its expiry date is not checked.
+) ELSE (
+  openssl x509 -checkend %VALIDITY_SECONDS% -noout -in %CA_DIR%\certs\ca.cert.pem >nul || ECHO Warning: the certificate is valid for %VALIDITY_DURATION% days, but the CA certificate expires earlier.
+)
 openssl ca -config openssl.cnf -extensions %EXTENSION%%EXT_SUFFIX% -days %VALIDITY_DURATION% -passin pass:%ROOT_CA_PASS% -batch -notext ^
 -in %CERTIFICATES_DIR%\%FILE_NAME%.csr -out %CERTIFICATES_DIR%\%FILE_NAME%.cer
 

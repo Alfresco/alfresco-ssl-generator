@@ -110,15 +110,15 @@ The scripts use these defaults for new keystores and truststores:
 | Key of the CA and of the certificates | ECDSA P-384 | `-keyalg rsa` with `-keysize 3072` or more |
 | Signature of the certificates | SHA-384 | none |
 | Validity of the certificates | 730 days | `-validityduration` (`run_additional`) |
-| Validity of the CA | 1825 days (`run`), 365 days (`run_ca`) | `-cavalidityduration`, `-validityduration` |
+| Validity of the CA | 1825 days | `-cavalidityduration`, `-validityduration` |
 | Passwords of `run` | random, written to `keystores/passwords.properties` | `-keystorepass`, `-truststorepass`, `-encstorepass`, `-encmetadatapass` |
-| Metadata encryption key | AES-256, in both formats | `-enckeyalg DESede` |
+| Metadata encryption key | AES-256 (`current` format), DESede (`classic` format) | `-enckeyalg AES`, `-enckeyalg DESede` |
 
 The reasons:
 
 * In December 2026 the NSA asked to move faster to post-quantum cryptography. Its guidance does not approve elliptic curves other than P-384 and P-521. Many experts read this as a sign that 256-bit curves and RSA 2048 are weaker than we thought. Their advice for a private PKI is ML-DSA, or P-384 or RSA 3072 until ML-DSA is ready. See [Bruce Schneier](https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html) and [Filippo Valsorda](https://words.filippo.io/nsa-advisory/).
 * Java does not support ML-DSA certificates in TLS yet, so these scripts use P-384.
-* DESede (Triple DES) is deprecated. Alfresco reads AES keys in both keystore formats.
+* DESede (Triple DES) is deprecated. ACS 7.0 and later use AES by default. The `classic` format keeps DESede, because it is the default of older ACS versions. Alfresco reads AES keys in both formats: to use `-enckeyalg AES` with `classic`, also set `encryption.keyAlgorithm=AES` and `encryption.cipherAlgorithm=AES/CBC/PKCS5Padding` in the Repository.
 
 These scripts do not choose the TLS key exchange. The Java runtime of each Alfresco service does. Hybrid post-quantum key exchange (`X25519MLKEM768`) is on by default in Java 25.0.5 and later, and it is planned for Java 21.0.14.
 
@@ -135,15 +135,15 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | Script `run` parameter name | Docker Parameter name | Description                  | Values                      |
 |-|-|-|-|
 | -alfrescoversion      | ALFRESCO_VERSION      | Type of Alfresco Version     | `enterprise` or `community` |
-| -keyalg               | KEY_ALG               | Key algorithm for the CA and the certificates | `ec` (ECDSA P-384) or `rsa`, by default `ec` |
-| -keysize              | KEY_SIZE              | RSA key length, at least 3072, used only with `-keyalg rsa` | `3072`, `4096`..., by default `3072`   |
+| -keyalg               | KEY_ALG               | Key algorithm for the CA and the certificates | `ec` (ECDSA P-384) or `rsa`. By default `ec`, or `rsa` when `-keysize` is set |
+| -keysize              | KEY_SIZE              | RSA key length, at least 3072. Without `-keyalg`, it selects RSA keys | `3072`, `4096`..., by default `3072`   |
 | -keystoretype         | KEYSTORE_TYPE         | Type of the keystores (containing private keys)  | `PKCS12`, `JKS`, `JCEKS` |
 | -truststoretype       | TRUSTSTORE_TYPE       | Type of the truststores (containing public keys) | `JKS`, `JCEKS`           |
 | -keystorepass         | KEYSTORE_PASS         | Password for the keystores   | Any string, random when not set |
 | -truststorepass       | TRUSTSTORE_PASS       | Password for the truststores | Any string, random when not set |
 | -encstorepass         | ENC_STORE_PASS        | Password for the *encryption* keystore | Any string, random when not set |
-| -encmetadatapass      | ENC_METADATA_PASS     | Password for the *encryption* metadata | Any string, random when not set |
-| -enckeyalg            | ENC_KEY_ALGORITHM     | Algorithm of the metadata *encryption* key | `AES` (AES-256) or `DESede`, by default `AES` |
+| -encmetadatapass      | ENC_METADATA_PASS     | Password for the *encryption* metadata. Ignored for the `current` format, where the key uses the `-encstorepass` password | Any string, random when not set |
+| -enckeyalg            | ENC_KEY_ALGORITHM     | Algorithm of the metadata *encryption* key | `AES` (AES-256) or `DESede`. By default `AES` for `current` and `DESede` for `classic` |
 | -cacertdname          | CA_CERT_DNAME         | Distinguished Name of the CA certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco CA" |
 | -repocertdname        | REPO_CERT_DNAME       | Distinguished Name of the Repository certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco Repository" |
 | -solrcertdname        | SOLR_CERT_DNAME       | Distinguished Name of the SOLR certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco Repository Client" |
@@ -158,12 +158,12 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 
 | Script `run_ca` parameter name | Description                  | Values                      |
 |-|-|-|
-| -keyalg               | Key algorithm                | `ec` (ECDSA P-384) or `rsa`, by default `ec` |
-| -keysize              | RSA key length, at least 3072, used only with `-keyalg rsa` | `3072`, `4096`..., by default `3072`   |
+| -keyalg               | Key algorithm                | `ec` (ECDSA P-384) or `rsa`. By default `ec`, or `rsa` when `-keysize` is set |
+| -keysize              | RSA key length, at least 3072. Without `-keyalg`, it selects RSA keys | `3072`, `4096`..., by default `3072`   |
 | -keystorepass         | Password for the keystores   | Any string between 6 to 1023 characters, if not provided a prompt will be displayed                  |
 | -certdname            | Distinguished Name of the CA certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco CA" |
 | -servername           | DNS Name for CA Server       | Any string, `localhost` by default        |
-| -validityduration     | Validity duration of the Root CA in days | Positive integer, `365` by default |
+| -validityduration     | Validity duration of the Root CA in days | Positive integer, `1825` by default |
 
 | Script `run_encryption` parameter name | Description                  | Values                      |
 |-|-|-|
@@ -171,7 +171,7 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -subfoldername        | Name of a subfolder where the *encryption* keystore will be placed | Any string, by default the same as value of `servicename` parameter        |
 | -encstorepass         | Password for the *encryption* keystore | Any string between 6 to 1023 characters, if not provided a prompt will be displayed        |
 | -encmetadatapass      | Password for the *encryption* metadata | Any string between 6 to 1023 characters, if not provided a prompt will be displayed        |
-| -enckeyalg            | Algorithm of the metadata *encryption* key | `AES` (AES-256) or `DESede`, by default `AES` |
+| -enckeyalg            | Algorithm of the metadata *encryption* key | `AES` (AES-256) or `DESede`. By default `AES` for `current` and `DESede` for `classic` |
 | -alfrescoformat       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
 
 | Script `run_additional` parameter name | Description                  | Values                      |
@@ -181,8 +181,8 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -alias                | Key alias                    | Any string, by default the same as value of `servicename` parameter        |
 | -role                 | Role to be fulfilled by the keystore key, different roles correspond to dedicated settings in openssl.cnf file | `client`, `server`, `both`, by default `both`        |
 | -rootcapass           | Password set for Root CA, is required for signing the additional keystores | Any string. Lack of this parameter will result with an exception.       |
-| -keyalg               | Key algorithm                | `ec` (ECDSA P-384) or `rsa`, by default `ec` |
-| -keysize              | RSA key length, at least 3072, used only with `-keyalg rsa` | `3072`, `4096`..., by default `3072`   |
+| -keyalg               | Key algorithm                | `ec` (ECDSA P-384) or `rsa`. By default `ec`, or `rsa` when `-keysize` is set |
+| -keysize              | RSA key length, at least 3072. Without `-keyalg`, it selects RSA keys | `3072`, `4096`..., by default `3072`   |
 | -keystoretype         | Type of the keystores (containing private keys)  | `PKCS12`, `JKS`, `JCEKS`, by default `JCEKS` |
 | -keystorepass         | Password for the keystores   | Any string between 6 to 1023 characters, if not provided a prompt will be displayed                  |
 | -notruststore         | Flag for blocking truststore generation | N/A, providing the flag turns off truststore generation           |

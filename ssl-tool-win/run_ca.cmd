@@ -26,15 +26,16 @@ SET CA_DNAME=/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Cus
 REM Alfresco and SOLR server names, to be used as Alternative Name in the certificates
 SET CA_SERVER_NAME=localhost
 
-REM Key algorithm for new keys: ec for ECDSA P-384, or rsa
-SET KEY_ALG=ec
-REM RSA key length (3072, 4096), at least 3072. Used only with -keyalg rsa
-SET KEY_SIZE=3072
+REM Key algorithm for new keys: ec for ECDSA P-384, or rsa.
+REM When not set: ec, or rsa when KEY_SIZE is set
+SET KEY_ALG=
+REM RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+SET KEY_SIZE=
 REM Default password for every keystore and private key
 SET KEYSTORE_PASS=password_placeholder
 
-REM If not set, assume it's a testing environment, Root CA of a testing environment shouldn't last more than a day
-SET VALIDITY_DURATION=365
+REM Validity of the Root CA in days (5 years). Longer than the 730 day default of run_additional.cmd certificates
+SET VALIDITY_DURATION=1825
 
 REM Parse params from command line
 :loop
@@ -127,7 +128,7 @@ TYPE nul > %CA_DIR%\index.txt
 ECHO 1000 > %CA_DIR%\serial
 
 IF "%KEY_ALG%"=="ec" (
-  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -aes256 -pass pass:!KEYSTORE_PASS! -out %CA_DIR%\private\ca.key.pem
+  openssl genpkey -algorithm EC %EC_KEY_OPTS% -aes256 -pass pass:!KEYSTORE_PASS! -out %CA_DIR%\private\ca.key.pem
 ) ELSE (
   openssl genrsa -aes256 -passout pass:!KEYSTORE_PASS! -out %CA_DIR%\private\ca.key.pem %KEY_SIZE%
 )

@@ -63,6 +63,8 @@ echo "Checking encryption"
 validateEncryption keystores/alfresco/encryption.keystore encryptionpass PKCS12 "metadata"
 echo "Checking solr"
 validateKeyAndSignature keystores/solr/solr.keystore solrkeystorepass solr "384-bit EC (secp384r1) key" "SHA384withECDSA"
+validateNamedCurve certificates/solr.key
+validateNamedCurve ca/private/ca.key.pem capass
 validateKeystore keystores/solr/solr.keystore solrkeystorepass JCEKS "solr" "ssl.alfresco.ca"
 validateTruststore keystores/solr/solr.truststore solrtruststorepass JCEKS "alfresco.ca"
 validateCertificate keystores/solr/solr.keystore solrkeystorepass "Owner: CN=Custom Alfresco Repository Client, OU=Unknown, O=Alfresco Software Ltd., ST=UK, C=GB"
@@ -112,19 +114,20 @@ validateCertificate keystores/liveIndexing/liveIndexing.keystore liveindexingkey
 validateSubjectAlternativeNames keystores/liveIndexing/liveIndexing.keystore liveindexingkeystorepass localhost live-indexing
 
 echo "Checking weak RSA key sizes and unknown key algorithms are refused"
-expectFailure "run_ca.sh with RSA 2048" bash ${SCRIPT_DIR}/../../ssl-tool/run_ca.sh -keyalg rsa -keysize 2048 -keystorepass capass
-expectFailure "run_additional.sh with RSA 2048" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keyalg rsa -keysize 2048 -keystorepass weakpass -truststorepass weakpass
-expectFailure "run_additional.sh with a non numeric key size" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keyalg rsa -keysize big -keystorepass weakpass -truststorepass weakpass
-expectFailure "run_additional.sh with a validity of 0 days" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -validityduration 0 -keystorepass weakpass -truststorepass weakpass
-expectFailure "run_additional.sh with an unknown key algorithm" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keyalg dsa -keystorepass weakpass -truststorepass weakpass
+expectFailureWithMessage "run_ca.sh with RSA 2048" "RSA key size must be" bash ${SCRIPT_DIR}/../../ssl-tool/run_ca.sh -keyalg rsa -keysize 2048 -keystorepass capass
+expectFailureWithMessage "run_additional.sh with RSA 2048" "RSA key size must be" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keyalg rsa -keysize 2048 -keystorepass weakpass -truststorepass weakpass
+expectFailureWithMessage "run_additional.sh with a non numeric key size" "RSA key size must be" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keyalg rsa -keysize big -keystorepass weakpass -truststorepass weakpass
+expectFailureWithMessage "run_additional.sh with a validity of 0 days" "Validity of the certificate must be" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -validityduration 0 -keystorepass weakpass -truststorepass weakpass
+expectFailureWithMessage "run_additional.sh with an unknown key algorithm" "Unsupported key algorithm" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keyalg dsa -keystorepass weakpass -truststorepass weakpass
+expectFailureWithMessage "run_additional.sh with -keysize 2048 and no -keyalg" "RSA key size must be" bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename weak -rootcapass capass -keysize 2048 -keystorepass weakpass -truststorepass weakpass
 
 echo "Checking run_encryption.sh in classic format"
-bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername classicAes -servicename encryption -encstorepass encryptionpass -encmetadatapass metadatapass -alfrescoformat classic
+bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername classicDefault -servicename encryption -encstorepass encryptionpass -encmetadatapass metadatapass -alfrescoformat classic
+validateEncryption keystores/classicDefault/encryption.keystore encryptionpass JCEKS "metadata"
+validatePropertyLine keystores/classicDefault/encryption-keystore-passwords.properties "metadata.algorithm=DESede"
+bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername classicAes -servicename encryption -encstorepass encryptionpass -encmetadatapass metadatapass -alfrescoformat classic -enckeyalg AES
 validateEncryption keystores/classicAes/encryption.keystore encryptionpass JCEKS "metadata"
 validatePropertyLine keystores/classicAes/encryption-keystore-passwords.properties "metadata.algorithm=AES"
-bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername classicDesede -servicename encryption -encstorepass encryptionpass -encmetadatapass metadatapass -alfrescoformat classic -enckeyalg DESede
-validateEncryption keystores/classicDesede/encryption.keystore encryptionpass JCEKS "metadata"
-validatePropertyLine keystores/classicDesede/encryption-keystore-passwords.properties "metadata.algorithm=DESede"
-expectFailure "run_encryption.sh with an unknown key algorithm" bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername bad -encstorepass encryptionpass -encmetadatapass metadatapass -enckeyalg RC4
+expectFailureWithMessage "run_encryption.sh with an unknown key algorithm" "Unsupported encryption key algorithm" bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername bad -encstorepass encryptionpass -encmetadatapass metadatapass -enckeyalg RC4
 
 echo "Success"

@@ -34,10 +34,11 @@ VALIDITY_DURATION=730
 
 # Root CA Password
 ROOT_CA_PASS=
-# Key algorithm for new keys: ec (ECDSA P-384) or rsa
-KEY_ALG=ec
-# RSA key length (3072, 4096), at least 3072. Used only with -keyalg rsa
-KEY_SIZE=3072
+# Key algorithm for new keys: ec (ECDSA P-384) or rsa.
+# When empty: ec, or rsa when KEY_SIZE is set
+KEY_ALG=
+# RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+KEY_SIZE=
 # Keystore format (PKCS12, JKS, JCEKS)
 KEYSTORE_TYPE=JCEKS
 # Default password for keystore and private key
@@ -211,7 +212,7 @@ do
             KEY_ALG=$2
             shift
         ;;
-        # 3072, 4096, ... (only for -keyalg rsa)
+        # 3072, 4096, ... (RSA only; without -keyalg it selects RSA)
         -keysize)
             KEY_SIZE=$2
             shift

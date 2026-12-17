@@ -24,8 +24,9 @@ ALFRESCO_FORMAT=current
 KEYSTORE_PASS=$PASSWORD_PLACEHOLDER
 KEY_PASS=$PASSWORD_PLACEHOLDER
 
-# Metadata encryption key algorithm: AES (AES-256) or DESede
-ENC_KEY_ALGORITHM=AES
+# Metadata encryption key algorithm: AES (AES-256) or DESede.
+# When empty: AES for "current" format, DESede for "classic" format
+ENC_KEY_ALGORITHM=
 
 function readKeystorePassword {
   PASSWORD=$KEYSTORE_PASS
@@ -52,16 +53,8 @@ function generate {
     ENC_STORE_TYPE=JCEKS
   fi
 
-  # Key algorithm: AES-256 for both formats. DESede only when asked for, to match an existing installation
-  if [ "$ENC_KEY_ALGORITHM" == "AES" ]; then
-    ENC_KEY_ALG="-keyalg AES -keysize 256"
-  elif [ "$ENC_KEY_ALGORITHM" == "DESede" ]; then
-    echo "Warning: DESede (Triple DES) is deprecated. Use it only to match the metadata encryption key of an existing installation."
-    ENC_KEY_ALG="-keyalg DESede"
-  else
-    echo "Unsupported encryption key algorithm $ENC_KEY_ALGORITHM, valid values are AES/DESede"
-    exit 1
-  fi
+  # Key algorithm: AES-256 for "current", DESede for "classic", unless -enckeyalg is given
+  resolveEncryptionKeyAlgorithm $ALFRESCO_FORMAT
 
   DESTINATION_DIR=$KEYSTORES_DIR/$SUBFOLDER_NAME
   if [ ! -d $DESTINATION_DIR ]; then
@@ -110,7 +103,7 @@ do
             KEY_PASS=$2
             shift
         ;;
-        # Metadata encryption key algorithm: AES (default) or DESede
+        # Metadata encryption key algorithm: AES (default for "current") or DESede (default for "classic")
         -enckeyalg)
             ENC_KEY_ALGORITHM="$2"
             shift

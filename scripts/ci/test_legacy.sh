@@ -27,6 +27,8 @@ echo "Checking repository"
 validateValidityDays certificates/repository.cer 730
 validateValidityDays ca/certs/ca.cert.pem 1
 validateKeyAndSignature keystores/alfresco/ssl.keystore keystorepass ssl.repo "384-bit EC (secp384r1) key" "SHA384withECDSA"
+validateNamedCurve certificates/repository.key
+validateNamedCurve ca/private/ca.key.pem keystorepass
 validateKeystore keystores/alfresco/ssl.keystore keystorepass JCEKS "ssl.repo" "ssl.alfresco.ca"
 validateTruststore keystores/alfresco/ssl.truststore truststorepass JCEKS "alfresco.ca"
 validateCertificate keystores/alfresco/ssl.keystore keystorepass "Owner: CN=Custom Alfresco Repository, OU=Unknown, O=Alfresco Software Ltd., ST=UK, C=GB"
@@ -54,7 +56,14 @@ validateCertificate keystores/sharedFileStore/sharedFileStore.keystore additiona
 validateCertificate keystores/sharedFileStore/sharedFileStore.keystore additionalkeystorepass "Issuer: CN=Custom Alfresco CA, OU=Unknown, O=Alfresco Software Ltd., L=Maidenhead, ST=UK, C=GB"
 validateSubjectAlternativeNames keystores/sharedFileStore/sharedFileStore.keystore additionalkeystorepass localhost test
 echo "Checking weak RSA key sizes are refused"
-expectFailure "run.sh with RSA 2048" bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -keyalg rsa -keysize 2048
+mkdir -p weak
+(cd weak && expectFailureWithMessage "run.sh with RSA 2048" "RSA key size must be" bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -keyalg rsa -keysize 2048)
+(cd weak && expectFailureWithMessage "run.sh with -keysize 2048 and no -keyalg" "RSA key size must be" bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -keysize 2048)
+
+echo "Checking run.sh with -keysize and no -keyalg makes RSA keys"
+mkdir -p rsaimplied
+(cd rsaimplied && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keysize 4096 -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass encryption -alfrescoformat $ALFRESCO_FORMAT > /dev/null)
+validateKeyAndSignature rsaimplied/keystores/alfresco/ssl.keystore keystorepass ssl.repo "4096-bit RSA key" "SHA384withRSA"
 
 echo "Checking run.sh with -keyalg rsa"
 mkdir -p rsa
@@ -72,16 +81,17 @@ if [ ! -f $PASSWORDS_FILE ] || [ "$(wc -l < $PASSWORDS_FILE | tr -d ' ')" != "4"
   echo "Expected 4 generated passwords in $PASSWORDS_FILE"
   exit 1
 fi
-if [ -n "$(find $PASSWORDS_FILE -perm -044)" ]; then
-  echo "$PASSWORDS_FILE must be readable by its owner only"
-  exit 1
-fi
+validateOwnerOnly $PASSWORDS_FILE
 if [ -f keystores/passwords.properties ]; then
   echo "No passwords file expected when every password is given"
   exit 1
 fi
 RANDOM_KEYSTORE_PASS=$(sed -n 's/^keystore.password=//p' $PASSWORDS_FILE)
 RANDOM_TRUSTSTORE_PASS=$(sed -n 's/^truststore.password=//p' $PASSWORDS_FILE)
+RANDOM_ENC_STORE_PASS=$(sed -n 's/^encryption.keystore.password=//p' $PASSWORDS_FILE)
+# The "current" metadata keystore is PKCS12: the metadata key uses the keystore password
+validatePropertyLine $PASSWORDS_FILE "encryption.metadata.password=$RANDOM_ENC_STORE_PASS"
+validateEncryption random/keystores/alfresco/keystore $RANDOM_ENC_STORE_PASS PKCS12 "metadata"
 validateKeystore random/keystores/alfresco/ssl.keystore $RANDOM_KEYSTORE_PASS JCEKS "ssl.repo" "ssl.alfresco.ca"
 validateTruststore random/keystores/alfresco/ssl.truststore $RANDOM_TRUSTSTORE_PASS JCEKS "alfresco.ca"
 if [ "$RANDOM_KEYSTORE_PASS" == "keystore" ] || [ "$RANDOM_KEYSTORE_PASS" == "$RANDOM_TRUSTSTORE_PASS" ]; then
@@ -89,10 +99,13 @@ if [ "$RANDOM_KEYSTORE_PASS" == "keystore" ] || [ "$RANDOM_KEYSTORE_PASS" == "$R
   exit 1
 fi
 
-echo "Checking run.sh in classic format uses an AES metadata key"
-mkdir -p classic
+echo "Checking run.sh in classic format uses a DESede metadata key, or AES with -enckeyalg AES"
+mkdir -p classic classicaes
 (cd classic && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass metadata -alfrescoformat classic > /dev/null)
 validateEncryption classic/keystores/alfresco/keystore encryption JCEKS "metadata"
-validatePropertyLine classic/keystores/alfresco/keystore-passwords.properties "metadata.algorithm=AES"
+validatePropertyLine classic/keystores/alfresco/keystore-passwords.properties "metadata.algorithm=DESede"
+validatePropertyLine classic/keystores/alfresco/keystore-passwords.properties "metadata.password=metadata"
+(cd classicaes && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass metadata -alfrescoformat classic -enckeyalg AES > /dev/null)
+validatePropertyLine classicaes/keystores/alfresco/keystore-passwords.properties "metadata.algorithm=AES"
 
 echo "Success"

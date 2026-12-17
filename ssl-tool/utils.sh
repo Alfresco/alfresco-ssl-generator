@@ -12,16 +12,30 @@ MIN_RSA_KEY_SIZE=3072
 function checkRsaKeySize {
   if ! [[ "$1" =~ ^[0-9]+$ ]] || [ "$1" -lt $MIN_RSA_KEY_SIZE ]; then
     echo "RSA key size must be a number of at least $MIN_RSA_KEY_SIZE bits, received: $1"
+    echo "Use -keyalg ec for ECDSA P-384 keys, or -keysize $MIN_RSA_KEY_SIZE or more for RSA keys."
     exit 1
   fi
 }
 
-# Accepted values for -keyalg: ec (ECDSA P-384) or rsa (RSA with -keysize bits)
+# Accepted values for -keyalg: ec (ECDSA P-384) or rsa (RSA with -keysize bits).
+# Without -keyalg, the key is ECDSA P-384, or RSA when -keysize is given.
+# Callers leave KEY_ALG and KEY_SIZE empty when the parameters are not given.
 function checkKeyAlgorithm {
+  if [ -z "$KEY_ALG" ]; then
+    if [ -n "$KEY_SIZE" ]; then
+      KEY_ALG=rsa
+    else
+      KEY_ALG=ec
+    fi
+  fi
   case "$KEY_ALG" in
     ec)
+      if [ -n "$KEY_SIZE" ]; then
+        echo "Warning: -keysize $KEY_SIZE is ignored, ECDSA keys always use the P-384 curve."
+      fi
     ;;
     rsa)
+      KEY_SIZE=${KEY_SIZE:-$MIN_RSA_KEY_SIZE}
       checkRsaKeySize $KEY_SIZE
     ;;
     *)
@@ -31,10 +45,14 @@ function checkKeyAlgorithm {
   esac
 }
 
+# EC keys name their curve (named_curve). Java does not accept explicit curve parameters,
+# which OpenSSL 1.0.x writes by default.
+EC_KEY_OPTS="-pkeyopt ec_paramgen_curve:P-384 -pkeyopt ec_param_enc:named_curve"
+
 # Arguments for "openssl req" to create a new private key
 function newKeyArgs {
   if [ "$KEY_ALG" == "ec" ]; then
-    echo "-newkey ec -pkeyopt ec_paramgen_curve:P-384"
+    echo "-newkey ec $EC_KEY_OPTS"
   else
     echo "-newkey rsa:$KEY_SIZE"
   fi
@@ -43,7 +61,7 @@ function newKeyArgs {
 # Creates the CA private key in file $1, encrypted with AES-256 and password $2
 function generateCaKey {
   if [ "$KEY_ALG" == "ec" ]; then
-    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -aes256 -pass pass:$2 -out $1
+    openssl genpkey -algorithm EC $EC_KEY_OPTS -aes256 -pass pass:$2 -out $1
   else
     openssl genrsa -aes256 -passout pass:$2 -out $1 $KEY_SIZE
   fi
@@ -61,9 +79,37 @@ function certExtension {
 
 # Warns when a certificate valid for $1 days would outlive the CA certificate $2
 function warnIfCertificateOutlivesCa {
+  if ! openssl x509 -noout -in $2 > /dev/null 2>&1; then
+    echo "Warning: cannot read the CA certificate $2, so its expiry date is not checked."
+    return
+  fi
   if ! openssl x509 -checkend $(( $1 * 86400 )) -noout -in $2 > /dev/null; then
     echo "Warning: the certificate is valid for $1 days, but the CA certificate $2 expires earlier."
     echo "Clients stop trusting the certificate when the CA certificate expires."
+  fi
+}
+
+# METADATA ENCRYPTION KEY
+# Sets ENC_KEY_ALG, the keytool arguments for the metadata encryption key.
+# ENC_KEY_ALGORITHM is AES (AES-256) or DESede. When empty, it follows the Repository default of
+# format $1: AES for "current" (ACS 7.0+), DESede for "classic" (older ACS versions).
+function resolveEncryptionKeyAlgorithm {
+  if [ -z "$ENC_KEY_ALGORITHM" ]; then
+    if [ "$1" == "current" ]; then
+      ENC_KEY_ALGORITHM=AES
+    else
+      ENC_KEY_ALGORITHM=DESede
+    fi
+  fi
+  if [ "$ENC_KEY_ALGORITHM" == "AES" ]; then
+    ENC_KEY_ALG="-keyalg AES -keysize 256"
+  elif [ "$ENC_KEY_ALGORITHM" == "DESede" ]; then
+    echo "Warning: DESede (Triple DES) is deprecated. Use it only for ACS versions before 7.0, or to match the metadata encryption key of an existing installation."
+    echo "For an AES-256 key use -enckeyalg AES, and set encryption.keyAlgorithm=AES and encryption.cipherAlgorithm=AES/CBC/PKCS5Padding in the Repository."
+    ENC_KEY_ALG="-keyalg DESede"
+  else
+    echo "Unsupported encryption key algorithm $ENC_KEY_ALGORITHM, valid values are AES/DESede"
+    exit 1
   fi
 }
 

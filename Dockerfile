@@ -23,8 +23,6 @@ RUN chmod +x ./run.sh
 
 # Default values for env variables
 ENV ALFRESCO_VERSION=enterprise \
-    KEY_ALG=ec \
-    KEY_SIZE=3072 \
     KEYSTORE_TYPE=JCEKS \
     TRUSTSTORE_TYPE=JCEKS \
     CA_CERT_DNAME="/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco CA" \
@@ -35,8 +33,7 @@ ENV ALFRESCO_VERSION=enterprise \
     ALFRESCO_SERVER_NAME=localhost \
     SOLR_SERVER_NAME=localhost \
     ALFRESCO_FORMAT=current \
-    CA_VALIDITY_DURATION=1825 \
-    ENC_KEY_ALGORITHM=AES
+    CA_VALIDITY_DURATION=1825
 
 # Exposing working folders:
 # - keystores folder, where generated keystores, truststores and password files are produced
@@ -48,8 +45,8 @@ VOLUME ["/tmp/keystores", "/tmp/ca", "/tmp/certificates"]
 CMD ["sh", "-c", "[ \"$(ls -A /tmp/keystores)\" ] && echo \"Keystores folder is populated. Skipping generation...\" || \
 ./run.sh \
 -alfrescoversion $ALFRESCO_VERSION \
--keyalg $KEY_ALG \
--keysize $KEY_SIZE \
+${KEY_ALG:+-keyalg $KEY_ALG} \
+${KEY_SIZE:+-keysize $KEY_SIZE} \
 -keystoretype $KEYSTORE_TYPE \
 -truststoretype $TRUSTSTORE_TYPE \
 ${KEYSTORE_PASS:+-keystorepass $KEYSTORE_PASS} \
@@ -65,7 +62,7 @@ ${ENC_METADATA_PASS:+-encmetadatapass $ENC_METADATA_PASS} \
 -solrservername \"$SOLR_SERVER_NAME\" \
 -alfrescoformat \"$ALFRESCO_FORMAT\" \
 -cavalidityduration $CA_VALIDITY_DURATION \
--enckeyalg $ENC_KEY_ALGORITHM \
+${ENC_KEY_ALGORITHM:+-enckeyalg $ENC_KEY_ALGORITHM} \
 && cp -r /keystores /tmp/ \
 && cp -r /ca /tmp/ \
 && cp -r /certificates /tmp/"]

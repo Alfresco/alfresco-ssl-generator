@@ -30,8 +30,9 @@ REM Encryption secret key passwords
 SET KEYSTORE_PASS=password_placeholder
 SET KEY_PASS=password_placeholder
 
-REM Metadata encryption key algorithm: AES for AES-256, or DESede
-SET ENC_KEY_ALGORITHM=AES
+REM Metadata encryption key algorithm: AES for AES-256, or DESede.
+REM When not set: AES for "current" format, DESede for "classic" format
+SET ENC_KEY_ALGORITHM=
 
 REM Parse params from command line
 :loop
@@ -100,11 +101,19 @@ IF "%ALFRESCO_FORMAT%" == "current" (
   SET ENC_STORE_TYPE=JCEKS
 )
 
-REM Key algorithm: AES-256 for both formats. DESede only when asked for, to match an existing installation
+REM Key algorithm: AES-256 for "current", DESede for "classic", unless -enckeyalg is given
+IF NOT DEFINED ENC_KEY_ALGORITHM (
+  IF "%ALFRESCO_FORMAT%" == "current" (
+    SET ENC_KEY_ALGORITHM=AES
+  ) ELSE (
+    SET ENC_KEY_ALGORITHM=DESede
+  )
+)
 IF "%ENC_KEY_ALGORITHM%" == "AES" (
   SET ENC_KEY_ALG=-keyalg AES -keysize 256
 ) ELSE IF "%ENC_KEY_ALGORITHM%" == "DESede" (
-  ECHO Warning: DESede, Triple DES, is deprecated. Use it only to match the metadata encryption key of an existing installation.
+  ECHO Warning: DESede, Triple DES, is deprecated. Use it only for ACS versions before 7.0, or to match the metadata encryption key of an existing installation.
+  ECHO For an AES-256 key use -enckeyalg AES, and set encryption.keyAlgorithm=AES and encryption.cipherAlgorithm=AES/CBC/PKCS5Padding in the Repository.
   SET ENC_KEY_ALG=-keyalg DESede
 ) ELSE (
   ECHO Unsupported encryption key algorithm %ENC_KEY_ALGORITHM%, valid values are AES/DESede

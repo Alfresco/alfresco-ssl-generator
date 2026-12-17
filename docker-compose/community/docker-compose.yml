@@ -206,7 +206,7 @@ services:
             - ACTIVEMQ_ADMIN_LOGIN=admin
             - ACTIVEMQ_ADMIN_PASSWORD=admin
         healthcheck:
-            test: ["CMD", "/opt/activemq/bin/activemq", "query", "--objname", "type=Broker,brokerName=*,service=Health", "|", "grep", "Good"]
+            test: ["CMD-SHELL", "/opt/activemq/bin/activemq query --objname type=Broker,brokerName=*,service=Health | grep Good"]
             interval: 10s
             timeout: 5s
             retries: 5

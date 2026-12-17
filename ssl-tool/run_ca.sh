@@ -19,15 +19,16 @@ CA_DNAME="/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom
 # Alfresco and SOLR server names, to be used as Alternative Name in the certificates
 CA_SERVER_NAME=localhost
 
-# Key algorithm for new keys: ec (ECDSA P-384) or rsa
-KEY_ALG=ec
-# RSA key length (3072, 4096), at least 3072. Used only with -keyalg rsa
-KEY_SIZE=3072
+# Key algorithm for new keys: ec (ECDSA P-384) or rsa.
+# When empty: ec, or rsa when KEY_SIZE is set
+KEY_ALG=
+# RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+KEY_SIZE=
 # Password placeholder
 KEYSTORE_PASS=$PASSWORD_PLACEHOLDER
 
-#If not set, assume it's a testing environment, Root CA of a testing environment shouldn't last more than a day
-VALIDITY_DURATION=365
+# Validity of the Root CA in days (5 years). Longer than the 730 day default of run_additional.sh certificates
+VALIDITY_DURATION=1825
 
 # SCRIPT
 function cleanupFolders {
@@ -107,7 +108,7 @@ do
             KEY_ALG=$2
             shift
         ;;
-        # 3072, 4096, ... (only for -keyalg rsa)
+        # 3072, 4096, ... (RSA only; without -keyalg it selects RSA)
         -keysize)
             KEY_SIZE=$2
             shift

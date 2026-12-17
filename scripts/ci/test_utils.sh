@@ -148,6 +148,39 @@ function validatePropertyLine {
   fi
 }
 
+# Private key file $1 (encrypted with optional password $2) must be ECDSA P-384 with a named curve,
+# not explicit curve parameters
+function validateNamedCurve {
+  if ! openssl pkey -in $1 -passin pass:${2:-} -noout -text | grep -qF "ASN1 OID: secp384r1"; then
+    echo "Expected a P-384 key with a named curve in $1"
+    exit 1
+  fi
+}
+
+# Generated passwords file $1 must be readable and writable by its owner only
+function validateOwnerOnly {
+  if [ -n "$(find $1 -perm -010 -o -perm -020 -o -perm -040 -o -perm -001 -o -perm -002 -o -perm -004)" ]; then
+    echo "$1 must be readable by its owner only"
+    exit 1
+  fi
+}
+
+# The command after the description and the message must fail, and print the message
+function expectFailureWithMessage {
+  description=$1
+  message=$2
+  shift 2
+  if output=$("$@" 2>&1); then
+    echo "Expected failure: $description"
+    exit 1
+  fi
+  if ! grep -qF "$message" <<< "$output"; then
+    echo "Expected message \"$message\" for: $description, found:"
+    echo "$output"
+    exit 1
+  fi
+}
+
 # The command after the description must fail
 function expectFailure {
   description=$1

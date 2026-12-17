@@ -244,7 +244,7 @@ $ ./run.sh -cacertdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco/OU=Unknown/CN=Linux
 -browsercertdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco/OU=Unknown/CN=Browser"
 ```
 
-Note that when `keystores` folder is not empty, the program exists without producing any keystore or truststore.
+Note that when `keystores` folder is not empty, the program exits without producing any keystore or truststore.
 
 When using `current` Alfresco format (default option), instead of `classic`, following output is generated.
 
@@ -328,7 +328,7 @@ C:\> run.cmd -cacertdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco/OU=Unknown/CN=Win
 -browsercertdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco/OU=Unknown/CN=Browser"
 ```
 
-Note that when `keystores` folder is not empty, the program exists without producing any keystore or truststore.
+Note that when `keystores` folder is not empty, the program exits without producing any keystore or truststore.
 
 When using `current` Alfresco format (default option), instead of `classic`, following output is generated.
 
@@ -442,9 +442,9 @@ $ mkdir keystores
 $ docker run -v $PWD/keystores:/keystores -e KEY_ALG=rsa -e KEY_SIZE=3072 -e ALFRESCO_VERSION=enterprise alfresco/alfresco-base-ssl
 ```
 
-Note that when `keystores` folder is not empty, the program exists without producing any keystore or truststore.
+The host folder can be mounted on `/keystores` or on `/tmp/keystores`. When that folder is not empty, the container exits without producing any keystore or truststore.
 
-The container runs as `root`. After the generation, the files in each mounted folder get the owner and group of that folder, so the host user can read `passwords.properties`. Create the host folder before `docker run`. On Linux, Docker creates a missing folder as `root`, and then only `root` can read `passwords.properties`.
+The container runs as `root`. After the generation, the files in each mounted folder get the owner and group of that folder, so the host user can read `passwords.properties`. Create the host folder before `docker run`. On Linux, Docker creates a missing folder as `root`, and then only `root` can read `passwords.properties`. When the owner cannot be changed (for example on NFS with `root_squash`), the container prints a warning and still succeeds.
 
 
 ### Docker Compose

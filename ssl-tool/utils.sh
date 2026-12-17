@@ -34,6 +34,7 @@ function checkKeyAlgorithm {
       if [ -n "$KEY_SIZE" ]; then
         echo "Warning: -keysize $KEY_SIZE is ignored, ECDSA keys always use the P-384 curve."
       fi
+      createEcParameters
     ;;
     rsa)
       KEY_SIZE=${KEY_SIZE:-$MIN_RSA_KEY_SIZE}
@@ -46,14 +47,20 @@ function checkKeyAlgorithm {
   esac
 }
 
-# EC keys name their curve (named_curve). Java does not accept explicit curve parameters,
-# which OpenSSL 1.0.x writes by default.
-EC_KEY_OPTS="-pkeyopt ec_paramgen_curve:P-384 -pkeyopt ec_param_enc:named_curve"
+# Writes the P-384 curve parameters to a temporary file EC_PARAM_FILE, removed when the script exits.
+# EC keys are created from this file. It names the curve (named_curve), because Java does not accept
+# explicit curve parameters, which OpenSSL 1.0.x writes by default. OpenSSL 1.0.x does not support
+# the "-pkeyopt ec_param_enc" option, so the parameters are created with "openssl ecparam".
+function createEcParameters {
+  EC_PARAM_FILE=$(mktemp)
+  trap 'rm -f "$EC_PARAM_FILE"' EXIT
+  openssl ecparam -name secp384r1 -param_enc named_curve -out "$EC_PARAM_FILE"
+}
 
 # Arguments for "openssl req" to create a new private key
 function newKeyArgs {
   if [ "$KEY_ALG" == "ec" ]; then
-    echo "-newkey ec $EC_KEY_OPTS"
+    echo "-newkey ec:$EC_PARAM_FILE"
   else
     echo "-newkey rsa:$KEY_SIZE"
   fi
@@ -62,7 +69,7 @@ function newKeyArgs {
 # Creates the CA private key in file $1, encrypted with AES-256 and password $2
 function generateCaKey {
   if [ "$KEY_ALG" == "ec" ]; then
-    openssl genpkey -algorithm EC $EC_KEY_OPTS -aes256 -pass pass:$2 -out $1
+    openssl genpkey -paramfile "$EC_PARAM_FILE" -aes256 -pass pass:$2 -out $1
   else
     openssl genrsa -aes256 -passout pass:$2 -out $1 $KEY_SIZE
   fi

@@ -328,6 +328,8 @@ IF "%ALFRESCO_FORMAT%" == "current" (
   )
 )
 
+IF DEFINED EC_PARAM_FILE IF EXIST %EC_PARAM_FILE% del %EC_PARAM_FILE%
+
 REM End of processing
 GOTO :eof
 

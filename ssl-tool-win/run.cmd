@@ -300,6 +300,14 @@ IF NOT EXIST "%KEYSTORES_DIR%" (
   del /q %KEYSTORES_DIR%/*
 )
 
+REM Create the passwords file, readable only by the current user, before any password is written to it
+SET PASSWORDS_NEEDED=
+IF NOT DEFINED KEYSTORE_PASS SET PASSWORDS_NEEDED=true
+IF NOT DEFINED TRUSTSTORE_PASS SET PASSWORDS_NEEDED=true
+IF NOT DEFINED ENC_STORE_PASS SET PASSWORDS_NEEDED=true
+IF NOT "%ALFRESCO_FORMAT%" == "current" IF NOT DEFINED ENC_METADATA_PASS SET PASSWORDS_NEEDED=true
+IF DEFINED PASSWORDS_NEEDED CALL :createPasswordsFile
+
 REM Generate a random password for each password that is not set
 IF NOT DEFINED KEYSTORE_PASS CALL :generatePassword KEYSTORE_PASS keystore.password
 IF NOT DEFINED TRUSTSTORE_PASS CALL :generatePassword TRUSTSTORE_PASS truststore.password
@@ -309,9 +317,6 @@ IF NOT DEFINED ENC_STORE_PASS CALL :generatePassword ENC_STORE_PASS encryption.k
 REM The "current" metadata keystore is PKCS12, where keytool uses the store password for the key too
 IF "%ALFRESCO_FORMAT%" == "current" CALL :useStorePasswordForMetadata
 IF NOT DEFINED ENC_METADATA_PASS CALL :generatePassword ENC_METADATA_PASS encryption.metadata.password
-IF EXIST "%KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%" (
-  icacls "%KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%" /inheritance:r /grant:r "%USERNAME%:F" >nul
-)
 
 REM Create folders for truststores, keystores and certificates
 IF NOT EXIST "%ALFRESCO_KEYSTORES_DIR%" (
@@ -360,7 +365,7 @@ TYPE nul > ca\index.txt
 ECHO 1000 > ca\serial
 
 IF "%KEY_ALG%"=="ec" (
-  openssl genpkey -algorithm EC %EC_KEY_OPTS% -aes256 -pass pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem
+  openssl genpkey -paramfile %EC_PARAM_FILE% -aes256 -pass pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem
 ) ELSE (
   openssl genrsa -aes256 -passout pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem %KEY_SIZE%
 )
@@ -538,6 +543,8 @@ IF EXIST "%KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%" (
   ECHO Generated passwords were written to %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
 )
 
+IF DEFINED EC_PARAM_FILE IF EXIST %EC_PARAM_FILE% del %EC_PARAM_FILE%
+
 GOTO :eof
 
 REM Uses the encryption keystore password for the metadata key, and records it when it was generated
@@ -545,6 +552,13 @@ REM Uses the encryption keystore password for the metadata key, and records it w
 IF DEFINED ENC_METADATA_PASS IF NOT "%ENC_METADATA_PASS%"=="%ENC_STORE_PASS%" ECHO Warning: -encmetadatapass is ignored for the "current" format. The metadata key uses the -encstorepass password.
 IF DEFINED ENC_STORE_PASS_GENERATED ECHO encryption.metadata.password=%ENC_STORE_PASS%>> %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
 SET ENC_METADATA_PASS=%ENC_STORE_PASS%
+GOTO :eof
+
+REM Creates the empty passwords file and gives access to the current user only
+:createPasswordsFile
+TYPE nul > %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
+icacls "%KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%" /inheritance:r /grant:r "%USERNAME%:F" >nul
+IF ERRORLEVEL 1 ECHO Warning: cannot limit access to %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE% to the current user. Other users may read the generated passwords.
 GOTO :eof
 
 REM Sets variable %1 to a random password and records it with property name %2

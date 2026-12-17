@@ -43,9 +43,11 @@ ENV ALFRESCO_VERSION=enterprise \
 VOLUME ["/tmp/keystores", "/tmp/ca", "/tmp/certificates"]
 
 # Generating keystores, truststores and password files.
+# Generation is skipped when /tmp/keystores or /keystores is not empty, so both can be mounted.
 # run.sh runs as root, so the copied files get the owner and group of each mounted folder.
 # Without this, the host user cannot read the passwords file, which has mode 600.
-CMD ["sh", "-c", "if [ -n \"$(ls -A /tmp/keystores)\" ]; then echo \"Keystores folder is populated. Skipping generation...\"; else \
+# A failed chown (for example on NFS with root_squash) only prints a warning, so the container still succeeds.
+CMD ["sh", "-c", "if [ -n \"$(ls -A /tmp/keystores)\" ] || [ -n \"$(ls -A /keystores 2>/dev/null)\" ]; then echo \"Keystores folder is populated. Skipping generation...\"; else \
 ./run.sh \
 -alfrescoversion $ALFRESCO_VERSION \
 ${KEY_ALG:+-keyalg $KEY_ALG} \
@@ -70,4 +72,4 @@ ${ENC_KEY_ALGORITHM:+-enckeyalg $ENC_KEY_ALGORITHM} \
 && cp -r /keystores /tmp/ \
 && cp -r /ca /tmp/ \
 && cp -r /certificates /tmp/ \
-&& for DIR in /keystores /ca /certificates /tmp/keystores /tmp/ca /tmp/certificates; do chown -R --reference=$DIR $DIR; done; fi"]
+&& for DIR in /keystores /ca /certificates /tmp/keystores /tmp/ca /tmp/certificates; do chown -R --reference=$DIR $DIR || echo \"Warning: cannot change the owner of $DIR\"; done; fi"]

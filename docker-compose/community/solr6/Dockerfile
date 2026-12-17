@@ -8,7 +8,7 @@ ARG KEYSTORE_TYPE
 ENV KEYSTORE_TYPE $KEYSTORE_TYPE
 
 # Configure the SOLR cores to use mTLS with the stores mounted in ${DIST_DIR}/keystore.
-# Passwords come from JAVA_TOOL_OPTIONS ("current" format), so no password files are used.
+# Passwords come from SOLR_OPTS ("current" format), so no password files are used.
 RUN sed -i '/^bash.*/i \
     sed -i "'"s/alfresco.secureComms=none/alfresco.secureComms=https/g"'" ${DIST_DIR}/solrhome/templates/rerank/conf/solrcore.properties && \
     sed -i "'"s/alfresco.encryption.ssl.keystore.location=.*/alfresco.encryption.ssl.keystore.location=\\\/opt\\\/alfresco-search-services\\\/keystore\\\/ssl-repo-client.keystore/g"'" ${DIST_DIR}/solrhome/templates/rerank/conf/solrcore.properties && \

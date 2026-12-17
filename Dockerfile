@@ -1,4 +1,5 @@
-FROM alfresco/alfresco-base-java:11
+# Same operating system and Java version as the ACS 26.3 images (Rocky Linux 9, Java 21)
+FROM alfresco/alfresco-base-java:jre21-rockylinux9
 
 MAINTAINER "Angel Borroy" <angel.borroy@alfresco.com>
 
@@ -6,20 +7,19 @@ LABEL org.label-schema.schema-version="1.0" \
     org.label-schema.name="Alfresco Base SSL" \
     org.label-schema.vendor="Alfresco"
 
-# Install openssl tool
-RUN yum -y update && \
-    yum -y install openssl openssl-devel && \
-    yum clean all
+# Install openssl tool (keytool comes with the Java runtime of the base image, in /usr/bin)
+RUN dnf -y update --security && \
+    dnf -y install openssl && \
+    dnf clean all
 
-# Put keytool in the path
-RUN ln -s /usr/lib/jvm/jre/bin/keytool /usr/local/bin
+# run.sh writes ca, certificates and keystores in the working folder
+WORKDIR /
 
-# Copy OpenSSL configuration and generator script
-COPY ["ssl-tool/openssl.cnf", "ssl-tool/run.sh", "./"]
+# Copy OpenSSL configuration and generator scripts
+COPY ["ssl-tool/openssl.cnf", "ssl-tool/run.sh", "ssl-tool/utils.sh", "./"]
 
-# Allow script to be executed and make keytool program available in PATH
-RUN chmod +x ./run.sh && \
-    alternatives --install /usr/bin/keytool keytool /usr/java/default/bin/keytool 20000
+# Allow script to be executed
+RUN chmod +x ./run.sh
 
 # Default values for env variables
 ENV ALFRESCO_VERSION=enterprise \

@@ -108,7 +108,7 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | Script `run` parameter name | Docker Parameter name | Description                  | Values                      |
 |-|-|-|-|
 | -alfrescoversion      | ALFRESCO_VERSION      | Type of Alfresco Version     | `enterprise` or `community` |
-| -keysize              | KEY_SIZE              | RSA key length               | `2048`, `4096`..., by default `2048`   |
+| -keysize              | KEY_SIZE              | RSA key length, at least 3072 | `3072`, `4096`..., by default `3072`   |
 | -keystoretype         | KEYSTORE_TYPE         | Type of the keystores (containing private keys)  | `PKCS12`, `JKS`, `JCEKS` |
 | -truststoretype       | TRUSTSTORE_TYPE       | Type of the truststores (containing public keys) | `JKS`, `JCEKS`           |
 | -keystorepass         | KEYSTORE_PASS         | Password for the keystores   | Any string                  |
@@ -127,7 +127,7 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 
 | Script `run_ca` parameter name | Description                  | Values                      |
 |-|-|-|
-| -keysize              | RSA key length               | `2048`, `4096`...   |
+| -keysize              | RSA key length, at least 3072 | `3072`, `4096`..., by default `3072`   |
 | -keystorepass         | Password for the keystores   | Any string between 6 to 1023 characters, if not provided a prompt will be displayed                  |
 | -certdname            | Distinguished Name of the CA certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco CA" |
 | -servername           | DNS Name for CA Server       | Any string, `localhost` by default        |
@@ -148,7 +148,7 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -alias                | Key alias                    | Any string, by default the same as value of `servicename` parameter        |
 | -role                 | Role to be fulfilled by the keystore key, different roles correspond to dedicated settings in openssl.cnf file | `client`, `server`, `both`, by default `both`        |
 | -rootcapass           | Password set for Root CA, is required for signing the additional keystores | Any string. Lack of this parameter will result with an exception.       |
-| -keysize              | RSA key length               | `2048`, `4096`..., by default `2048`   |
+| -keysize              | RSA key length, at least 3072 | `3072`, `4096`..., by default `3072`   |
 | -keystoretype         | Type of the keystores (containing private keys)  | `PKCS12`, `JKS`, `JCEKS`, by default `JCEKS` |
 | -keystorepass         | Password for the keystores   | Any string between 6 to 1023 characters, if not provided a prompt will be displayed                  |
 | -notruststore         | Flag for blocking truststore generation | N/A, providing the flag turns off truststore generation           |
@@ -168,12 +168,12 @@ It is recommended to use the latest versions of these programs when possible.
 
 The scripts parameters can be set through command line.
 
-For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 2048 bits for Alfresco Enterprise.
+For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 3072 bits for Alfresco Enterprise.
 
 ```bash
 $ cd ssl-tool
 
-$ ./run.sh -keysize 2048 -alfrescoversion enterprise -alfrescoformat classic
+$ ./run.sh -keysize 3072 -alfrescoversion enterprise -alfrescoformat classic
 
 $ tree keystores/
 keystores/
@@ -212,7 +212,7 @@ When using `current` Alfresco format (default option), instead of `classic`, fol
 ```bash
 $ cd ssl-tool
 
-$ ./run.sh -keysize 2048 -alfrescoversion enterprise
+$ ./run.sh -keysize 3072 -alfrescoversion enterprise
 
 $ tree keystores/
 keystores/
@@ -254,12 +254,12 @@ It is recommended to use the latest versions of these programs when possible.
 
 The parameters described above, can be used from command line.
 
-For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 2048 bits for Alfresco Community.
+For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 3072 bits for Alfresco Community.
 
 ```bash
 C:\> cd ssl-tool-win
 
-C:\> run.cmd -keysize 2048 -alfrescoversion community -alfrescoformat classic
+C:\> run.cmd -keysize 3072 -alfrescoversion community -alfrescoformat classic
 
 C:\> tree /F keystores
 ├───alfresco
@@ -296,7 +296,7 @@ When using `current` Alfresco format (default option), instead of `classic`, fol
 ```bash
 C:\> cd ssl-tool-win
 
-C:\> run.cmd -keysize 2048 -alfrescoversion community
+C:\> run.cmd -keysize 3072 -alfrescoversion community
 
 C:\> tree /F keystores
 ├───alfresco
@@ -396,10 +396,10 @@ keystores
 
 Docker Container can be started using some of the parameters defined above.
 
-For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 2048 bits for Alfresco Enterprise.
+For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 3072 bits for Alfresco Enterprise.
 
 ```bash
-$ docker run -v $PWD/keystores:/keystores -e KEY_SIZE=2048 -e ALFRESCO_VERSION=enterprise alfresco/alfresco-base-ssl
+$ docker run -v $PWD/keystores:/keystores -e KEY_SIZE=3072 -e ALFRESCO_VERSION=enterprise alfresco/alfresco-base-ssl
 ```
 
 Note that when `keystores` folder is not empty, the program exists without producing any keystore or truststore.
@@ -409,14 +409,14 @@ Note that when `keystores` folder is not empty, the program exists without produ
 
 This Docker Image can be used as a Docker Compose service, accepting the same parameters for environment variables described before.
 
-For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 2048 bits for Alfresco Enterprise.
+For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 3072 bits for Alfresco Enterprise.
 
 ```
 ssl:
     image: alfresco/ssl-base
     environment:
         ALFRESCO_VERSION: enterprise
-        KEY_SIZE: 2048
+        KEY_SIZE: 3072
     volumes:
         - ./keystores:/keystores
 ```

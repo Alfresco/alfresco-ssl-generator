@@ -110,3 +110,32 @@ function validateSubjectAlternativeNamesNotFound {
     checkSingleSANDoesntExist "$content" $5
   fi
 }
+
+# Every certificate in the chain of $3 must use key type $4 and signature algorithm $5
+function validateKeyAndSignature {
+  content=$(keytool -list -v -keystore $1 -storepass $2 -alias $3)
+
+  keys=$(grep "Subject Public Key Algorithm:" <<< "$content" || true)
+  if [ -z "$keys" ] || grep -vqF "$4" <<< "$keys"; then
+    echo "Expected key type $4 for alias $3, found:"
+    echo "$keys"
+    exit 1
+  fi
+
+  signatures=$(grep "Signature algorithm name:" <<< "$content" || true)
+  if [ -z "$signatures" ] || grep -vqF "$5" <<< "$signatures"; then
+    echo "Expected signature algorithm $5 for alias $3, found:"
+    echo "$signatures"
+    exit 1
+  fi
+}
+
+# The command after the description must fail
+function expectFailure {
+  description=$1
+  shift
+  if "$@" > /dev/null 2>&1; then
+    echo "Expected failure: $description"
+    exit 1
+  fi
+}

@@ -32,8 +32,8 @@ SERVICE_SERVER_NAME=localhost
 
 # Root CA Password
 ROOT_CA_PASS=
-# RSA key length (2048, 4096)
-KEY_SIZE=2048
+# RSA key length (3072, 4096), at least 3072
+KEY_SIZE=3072
 # Keystore format (PKCS12, JKS, JCEKS)
 KEYSTORE_TYPE=JCEKS
 # Default password for keystore and private key
@@ -263,4 +263,5 @@ do
     shift
 done
 
+checkRsaKeySize $KEY_SIZE
 generate

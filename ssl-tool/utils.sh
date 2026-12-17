@@ -5,6 +5,17 @@ CA_DIR=ca
 KEYSTORES_DIR=keystores
 CERTIFICATES_DIR=certificates
 
+# KEY ALGORITHM
+# Smallest RSA modulus accepted for new keys. RSA 2048 is no longer a safe default.
+MIN_RSA_KEY_SIZE=3072
+
+function checkRsaKeySize {
+  if ! [[ "$1" =~ ^[0-9]+$ ]] || [ "$1" -lt $MIN_RSA_KEY_SIZE ]; then
+    echo "RSA key size must be a number of at least $MIN_RSA_KEY_SIZE bits, received: $1"
+    exit 1
+  fi
+}
+
 # PASSWORD RELATED
 PASSWORD_PLACEHOLDER="password_placeholder"
 

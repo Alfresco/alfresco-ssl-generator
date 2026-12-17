@@ -19,8 +19,8 @@ CA_DNAME="/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom
 # Alfresco and SOLR server names, to be used as Alternative Name in the certificates
 CA_SERVER_NAME=localhost
 
-# RSA key length (2048, 4096)
-KEY_SIZE=2048
+# RSA key length (3072, 4096), at least 3072
+KEY_SIZE=3072
 # Password placeholder
 KEYSTORE_PASS=$PASSWORD_PLACEHOLDER
 
@@ -88,7 +88,7 @@ function generate {
 
   openssl req -config $SCRIPT_DIR/openssl.cnf \
         -key $CA_DIR/private/ca.key.pem \
-        -new -x509 -days $VALIDITY_DURATION -sha256 -extensions v3_ca \
+        -new -x509 -days $VALIDITY_DURATION -sha384 -extensions v3_ca \
         -out $CA_DIR/certs/ca.cert.pem \
         -subj "$CA_DNAME" \
         -passin pass:$KEYSTORE_PASS
@@ -140,4 +140,5 @@ do
 done
 
 # Generating CA
+checkRsaKeySize $KEY_SIZE
 generate

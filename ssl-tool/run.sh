@@ -79,8 +79,8 @@ CA_SERVER_NAME=localhost
 ALFRESCO_SERVER_NAME=localhost
 SOLR_SERVER_NAME=localhost
 
-# RSA key length (2048, 4096)
-KEY_SIZE=2048
+# RSA key length (3072, 4096), at least 3072
+KEY_SIZE=3072
 
 # Keystore format (PKCS12, JKS, JCEKS)
 KEYSTORE_TYPE=JCEKS
@@ -196,7 +196,7 @@ function generate {
 
   openssl req -config $SCRIPT_DIR/openssl.cnf \
         -key ca/private/ca.key.pem \
-        -new -x509 -days $CA_VALIDITY_DURATION -sha256 -extensions v3_ca \
+        -new -x509 -days $CA_VALIDITY_DURATION -sha384 -extensions v3_ca \
         -out ca/certs/ca.cert.pem \
         -subj "$CA_DNAME" \
         -passin pass:$KEYSTORE_PASS
@@ -478,4 +478,5 @@ do
 done
 
 # Generating keystores, truststores and certificates
+checkRsaKeySize $KEY_SIZE
 generate

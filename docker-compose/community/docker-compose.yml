@@ -40,8 +40,9 @@ services:
             activemq:
                 condition: service_healthy
         environment:
-            # Metadata encryption keystore (AES-256, PKCS12) and mTLS stores made by the "ssl" service
-            JAVA_TOOL_OPTIONS: >-
+            # Metadata encryption keystore (AES-256, PKCS12) and mTLS stores made by the "ssl" service.
+            # The passwords are in JAVA_OPTS, not in JAVA_TOOL_OPTIONS: the JVM prints JAVA_TOOL_OPTIONS to the log
+            JAVA_OPTS: >-
                 -Dencryption.keystore.location=/usr/local/tomcat/keystore/keystore
                 -Dencryption.keystore.type=PKCS12
                 -Dencryption.keyAlgorithm=AES
@@ -58,7 +59,6 @@ services:
                 -Dssl-truststore.aliases=alfresco.ca,ssl.repo.client
                 -Dssl-truststore.alfresco.ca.password=${TRUSTSTORE_PASS}
                 -Dssl-truststore.ssl.repo.client.password=${TRUSTSTORE_PASS}
-            JAVA_OPTS: >-
                 -Ddb.driver=org.postgresql.Driver
                 -Ddb.username=alfresco
                 -Ddb.password=alfresco
@@ -178,7 +178,8 @@ services:
             SOLR_SSL_KEY_STORE_PASSWORD: "${KEYSTORE_PASS}"
             SOLR_SSL_KEY_STORE_TYPE: "${KEYSTORE_TYPE}"
             SOLR_SSL_NEED_CLIENT_AUTH: "true"
-            JAVA_TOOL_OPTIONS: >-
+            # The passwords are in SOLR_OPTS, not in JAVA_TOOL_OPTIONS: the JVM prints JAVA_TOOL_OPTIONS to the log
+            SOLR_OPTS: >-
                 -Dsolr.jetty.truststore.password=${TRUSTSTORE_PASS}
                 -Dsolr.jetty.keystore.password=${KEYSTORE_PASS}
                 -Dssl-keystore.password=${KEYSTORE_PASS}
@@ -190,7 +191,6 @@ services:
                 -Dssl-truststore.alfresco.ca.password=${TRUSTSTORE_PASS}
                 -Dssl-truststore.ssl.repo.password=${TRUSTSTORE_PASS}
                 -Dssl-truststore.ssl.repo.client.password=${TRUSTSTORE_PASS}
-            SOLR_OPTS: >-
                 -Dsolr.ssl.checkPeerName=false
                 -Dsolr.allow.unsafe.resourceloading=true
             SOLR_JAVA_MEM: "-XX:MinRAMPercentage=50 -XX:MaxRAMPercentage=80"

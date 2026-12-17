@@ -101,6 +101,14 @@ if [ "$RANDOM_KEYSTORE_PASS" == "keystore" ] || [ "$RANDOM_KEYSTORE_PASS" == "$R
   exit 1
 fi
 
+echo "Checking run.sh with -encmetadatapass and no -encstorepass records the real metadata password"
+mkdir -p metaonly
+(cd metaonly && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keystorepass keystorepass -truststorepass truststorepass -encmetadatapass ignored -alfrescoformat current > /dev/null)
+PASSWORDS_FILE=metaonly/keystores/passwords.properties
+METAONLY_ENC_STORE_PASS=$(sed -n 's/^encryption.keystore.password=//p' $PASSWORDS_FILE)
+validatePropertyLine $PASSWORDS_FILE "encryption.metadata.password=$METAONLY_ENC_STORE_PASS"
+validateEncryption metaonly/keystores/alfresco/keystore $METAONLY_ENC_STORE_PASS PKCS12 "metadata"
+
 echo "Checking run.sh in classic format uses a DESede metadata key, or AES with -enckeyalg AES"
 mkdir -p classic classicaes
 (cd classic && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass metadata -alfrescoformat classic > /dev/null)

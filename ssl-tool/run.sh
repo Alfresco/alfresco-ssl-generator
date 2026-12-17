@@ -531,7 +531,7 @@ if [ "$ALFRESCO_FORMAT" == "current" ]; then
   if [ -n "$ENC_METADATA_PASS" ] && [ "$ENC_METADATA_PASS" != "$ENC_STORE_PASS" ]; then
     echo "Warning: -encmetadatapass is ignored for the \"current\" format. The metadata key uses the -encstorepass password."
   fi
-  if [ -z "$ENC_METADATA_PASS" ] && [[ "$GENERATED_PASSWORDS" == *"encryption.keystore.password="* ]]; then
+  if [[ "$GENERATED_PASSWORDS" == *"encryption.keystore.password="* ]]; then
     GENERATED_PASSWORDS="${GENERATED_PASSWORDS}encryption.metadata.password=$ENC_STORE_PASS\n"
   fi
   ENC_METADATA_PASS=$ENC_STORE_PASS

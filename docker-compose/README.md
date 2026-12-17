@@ -71,8 +71,10 @@ The `ssl` service creates the `keystores` folder only when it is empty, so resta
 
 **Alfresco Dockerfile**
 
-Adds the Tomcat connector on port 8443 for SOLR: TLS 1.3 only, a client certificate is required, and the keystore and truststore come from `/usr/local/tomcat/keystore`. The store passwords and types are build arguments. The Repository reads the stores and the metadata encryption keystore through `JAVA_TOOL_OPTIONS` and `JAVA_OPTS` in `docker-compose.yml`.
+Adds the Tomcat connector on port 8443 for SOLR: TLS 1.3 only, a client certificate is required, and the keystore and truststore come from `/usr/local/tomcat/keystore`. The store passwords and types are build arguments. The Repository reads the stores and the metadata encryption keystore through `JAVA_OPTS` in `docker-compose.yml`.
 
 **SOLR Dockerfile**
 
-Sets the mTLS properties in `solrcore.properties` of the rerank template, which is used to create the `alfresco` and `archive` cores. The store passwords come from `JAVA_TOOL_OPTIONS` in `docker-compose.yml`, so no password files are needed.
+Sets the mTLS properties in `solrcore.properties` of the rerank template, which is used to create the `alfresco` and `archive` cores. The store passwords come from `SOLR_OPTS` in `docker-compose.yml`, so no password files are needed.
+
+The passwords are not in `JAVA_TOOL_OPTIONS`, because the JVM prints the value of `JAVA_TOOL_OPTIONS` to the log at startup. They are still visible in the process list and in `docker inspect`.

@@ -45,7 +45,7 @@ VOLUME ["/tmp/keystores", "/tmp/ca", "/tmp/certificates"]
 # Generating keystores, truststores and password files.
 # run.sh runs as root, so the copied files get the owner and group of each mounted folder.
 # Without this, the host user cannot read the passwords file, which has mode 600.
-CMD ["sh", "-c", "[ \"$(ls -A /tmp/keystores)\" ] && echo \"Keystores folder is populated. Skipping generation...\" || \
+CMD ["sh", "-c", "if [ -n \"$(ls -A /tmp/keystores)\" ]; then echo \"Keystores folder is populated. Skipping generation...\"; else \
 ./run.sh \
 -alfrescoversion $ALFRESCO_VERSION \
 ${KEY_ALG:+-keyalg $KEY_ALG} \
@@ -70,4 +70,4 @@ ${ENC_KEY_ALGORITHM:+-enckeyalg $ENC_KEY_ALGORITHM} \
 && cp -r /keystores /tmp/ \
 && cp -r /ca /tmp/ \
 && cp -r /certificates /tmp/ \
-&& for DIR in /keystores /ca /certificates /tmp/keystores /tmp/ca /tmp/certificates; do chown -R --reference=$DIR $DIR; done"]
+&& for DIR in /keystores /ca /certificates /tmp/keystores /tmp/ca /tmp/certificates; do chown -R --reference=$DIR $DIR; done; fi"]

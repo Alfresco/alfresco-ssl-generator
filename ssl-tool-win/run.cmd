@@ -116,7 +116,7 @@ IF NOT "%1"=="" (
   REM ec for ECDSA P-384, the default, or rsa
   IF "%1"=="-keyalg" (
     SHIFT
-    SET KEY_ALG=%2
+    SET KEY_ALG=%~2
     SHIFT
     GOTO loop
   )
@@ -541,7 +541,7 @@ GOTO :eof
 REM Uses the encryption keystore password for the metadata key, and records it when it was generated
 :useStorePasswordForMetadata
 IF DEFINED ENC_METADATA_PASS IF NOT "%ENC_METADATA_PASS%"=="%ENC_STORE_PASS%" ECHO Warning: -encmetadatapass is ignored for the "current" format. The metadata key uses the -encstorepass password.
-IF NOT DEFINED ENC_METADATA_PASS IF DEFINED ENC_STORE_PASS_GENERATED ECHO encryption.metadata.password=%ENC_STORE_PASS%>> %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
+IF DEFINED ENC_STORE_PASS_GENERATED ECHO encryption.metadata.password=%ENC_STORE_PASS%>> %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
 SET ENC_METADATA_PASS=%ENC_STORE_PASS%
 GOTO :eof
 

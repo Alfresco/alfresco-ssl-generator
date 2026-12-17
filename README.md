@@ -437,12 +437,13 @@ Docker Container can be started using some of the parameters defined above.
 For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA keys of 3072 bits for Alfresco Enterprise.
 
 ```bash
+$ mkdir keystores
 $ docker run -v $PWD/keystores:/keystores -e KEY_ALG=rsa -e KEY_SIZE=3072 -e ALFRESCO_VERSION=enterprise alfresco/alfresco-base-ssl
 ```
 
 Note that when `keystores` folder is not empty, the program exists without producing any keystore or truststore.
 
-The container runs as `root`. After the generation, the files in each mounted folder get the owner and group of that folder, so the host user can read `passwords.properties`.
+The container runs as `root`. After the generation, the files in each mounted folder get the owner and group of that folder, so the host user can read `passwords.properties`. Create the host folder before `docker run`. On Linux, Docker creates a missing folder as `root`, and then only `root` can read `passwords.properties`.
 
 
 ### Docker Compose

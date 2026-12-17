@@ -48,7 +48,7 @@ IF NOT "%1"=="" (
   REM ec for ECDSA P-384, the default, or rsa
   IF "%1"=="-keyalg" (
     SHIFT
-    SET KEY_ALG=%2
+    SET KEY_ALG=%~2
     SHIFT
     GOTO loop
   )
@@ -83,7 +83,7 @@ IF NOT "%1"=="" (
   REM Validity of Root CA certificate in days
   IF "%1"=="-validityduration" (
     SHIFT
-    SET VALIDITY_DURATION=%2
+    SET VALIDITY_DURATION=%~2
     SHIFT
     GOTO loop
   )

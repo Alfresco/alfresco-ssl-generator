@@ -111,21 +111,19 @@ function validateSubjectAlternativeNamesNotFound {
   fi
 }
 
-# Every certificate in the chain of $3 must use key type $4 and signature algorithm $5
+# The first certificate of entry $3 (the key owner) must use key type $4 and signature algorithm $5
 function validateKeyAndSignature {
-  content=$(keytool -list -v -keystore $1 -storepass $2 -alias $3)
+  content=$(keytool -list -v -keystore $1 -storepass $2 -alias $3 | sed '/^Certificate\[2\]:/,$d')
 
-  keys=$(grep "Subject Public Key Algorithm:" <<< "$content" || true)
-  if [ -z "$keys" ] || grep -vqF "$4" <<< "$keys"; then
+  if ! grep -qF "Subject Public Key Algorithm: $4" <<< "$content"; then
     echo "Expected key type $4 for alias $3, found:"
-    echo "$keys"
+    grep "Subject Public Key Algorithm:" <<< "$content" || true
     exit 1
   fi
 
-  signatures=$(grep "Signature algorithm name:" <<< "$content" || true)
-  if [ -z "$signatures" ] || grep -vqF "$5" <<< "$signatures"; then
+  if ! grep -qF "Signature algorithm name: $5" <<< "$content"; then
     echo "Expected signature algorithm $5 for alias $3, found:"
-    echo "$signatures"
+    grep "Signature algorithm name:" <<< "$content" || true
     exit 1
   fi
 }

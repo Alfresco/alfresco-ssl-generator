@@ -19,7 +19,9 @@ CA_DNAME="/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom
 # Alfresco and SOLR server names, to be used as Alternative Name in the certificates
 CA_SERVER_NAME=localhost
 
-# RSA key length (3072, 4096), at least 3072
+# Key algorithm for new keys: ec (ECDSA P-384) or rsa
+KEY_ALG=ec
+# RSA key length (3072, 4096), at least 3072. Used only with -keyalg rsa
 KEY_SIZE=3072
 # Password placeholder
 KEYSTORE_PASS=$PASSWORD_PLACEHOLDER
@@ -81,7 +83,7 @@ function generate {
   touch $CA_DIR/index.txt
   echo 1000 > $CA_DIR/serial
 
-  openssl genrsa -aes256 -passout pass:$KEYSTORE_PASS -out $CA_DIR/private/ca.key.pem $KEY_SIZE
+  generateCaKey $CA_DIR/private/ca.key.pem $KEYSTORE_PASS
   chmod 400 $CA_DIR/private/ca.key.pem
 
   subjectAlternativeNames $CA_SERVER_NAME
@@ -100,7 +102,12 @@ function generate {
 while test $# -gt 0
 do
     case "$1" in
-        # 2048, 4096, ...
+        # ec (ECDSA P-384, default) or rsa
+        -keyalg)
+            KEY_ALG=$2
+            shift
+        ;;
+        # 3072, 4096, ... (only for -keyalg rsa)
         -keysize)
             KEY_SIZE=$2
             shift
@@ -128,6 +135,7 @@ do
         *)
             echo "An invalid parameter was received: $1"
             echo "Allowed parameters:"
+            echo "  -keyalg"
             echo "  -keysize"
             echo "  -keystorepass"
             echo "  -certdname"
@@ -140,5 +148,5 @@ do
 done
 
 # Generating CA
-checkRsaKeySize $KEY_SIZE
+checkKeyAlgorithm
 generate

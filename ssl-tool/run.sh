@@ -79,7 +79,9 @@ CA_SERVER_NAME=localhost
 ALFRESCO_SERVER_NAME=localhost
 SOLR_SERVER_NAME=localhost
 
-# RSA key length (3072, 4096), at least 3072
+# Key algorithm for new keys: ec (ECDSA P-384) or rsa
+KEY_ALG=ec
+# RSA key length (3072, 4096), at least 3072. Used only with -keyalg rsa
 KEY_SIZE=3072
 
 # Keystore format (PKCS12, JKS, JCEKS)
@@ -189,7 +191,7 @@ function generate {
   touch ca/index.txt
   echo 1000 > ca/serial
 
-  openssl genrsa -aes256 -passout pass:$KEYSTORE_PASS -out ca/private/ca.key.pem $KEY_SIZE
+  generateCaKey ca/private/ca.key.pem $KEYSTORE_PASS
   chmod 400 ca/private/ca.key.pem
 
   subjectAlternativeNames $CA_SERVER_NAME
@@ -205,9 +207,9 @@ function generate {
   # Generate Server Certificate for Alfresco (issued by just generated CA)
   subjectAlternativeNames $ALFRESCO_SERVER_NAME
 
-  openssl req -newkey rsa:$KEY_SIZE -nodes -out $CERTIFICATES_DIR/repository.csr -keyout $CERTIFICATES_DIR/repository.key -subj "$REPO_CERT_DNAME"
+  openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/repository.csr -keyout $CERTIFICATES_DIR/repository.key -subj "$REPO_CERT_DNAME"
 
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions clientServer_cert -passin pass:$KEYSTORE_PASS -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension clientServer_cert) -passin pass:$KEYSTORE_PASS -batch -notext \
   -in $CERTIFICATES_DIR/repository.csr -out $CERTIFICATES_DIR/repository.cer
 
   openssl pkcs12 -export -out $CERTIFICATES_DIR/repository.p12 -inkey $CERTIFICATES_DIR/repository.key \
@@ -216,19 +218,19 @@ function generate {
   # Server Certificate for SOLR (issued by just generated CA)
   subjectAlternativeNames $SOLR_SERVER_NAME
 
-  openssl req -newkey rsa:$KEY_SIZE -nodes -out $CERTIFICATES_DIR/solr.csr -keyout $CERTIFICATES_DIR/solr.key -subj "$SOLR_CLIENT_CERT_DNAME"
+  openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/solr.csr -keyout $CERTIFICATES_DIR/solr.key -subj "$SOLR_CLIENT_CERT_DNAME"
 
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions clientServer_cert -passin pass:$KEYSTORE_PASS -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension clientServer_cert) -passin pass:$KEYSTORE_PASS -batch -notext \
   -in $CERTIFICATES_DIR/solr.csr -out $CERTIFICATES_DIR/solr.cer
 
   openssl pkcs12 -export -out $CERTIFICATES_DIR/solr.p12 -inkey $CERTIFICATES_DIR/solr.key \
   -in $CERTIFICATES_DIR/solr.cer -password pass:$KEYSTORE_PASS -certfile ca/certs/ca.cert.pem
 
   # Client Certificate for SOLR (issued by just generated CA)
-  openssl req -newkey rsa:$KEY_SIZE -nodes -out $CERTIFICATES_DIR/browser.csr -keyout $CERTIFICATES_DIR/browser.key \
+  openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/browser.csr -keyout $CERTIFICATES_DIR/browser.key \
   -subj "$BROWSER_CLIENT_CERT_DNAME"
 
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions client_cert -passin pass:$KEYSTORE_PASS -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension client_cert) -passin pass:$KEYSTORE_PASS -batch -notext \
   -in $CERTIFICATES_DIR/browser.csr -out $CERTIFICATES_DIR/browser.cer
 
   openssl pkcs12 -export -out $CERTIFICATES_DIR/browser.p12 -inkey $CERTIFICATES_DIR/browser.key \
@@ -371,7 +373,12 @@ do
             ALFRESCO_VERSION=$2
             shift
         ;;
-        # 2048, 4096, ...
+        # ec (ECDSA P-384, default) or rsa
+        -keyalg)
+            KEY_ALG=$2
+            shift
+        ;;
+        # 3072, 4096, ... (only for -keyalg rsa)
         -keysize)
             KEY_SIZE=$2
             shift
@@ -455,6 +462,7 @@ do
             echo "An invalid parameter was received: $1"
             echo "Allowed parameters:"
             echo "  -alfrescoversion"
+            echo "  -keyalg"
             echo "  -keysize"
             echo "  -keystoretype"
             echo "  -keystorepass"
@@ -478,5 +486,5 @@ do
 done
 
 # Generating keystores, truststores and certificates
-checkRsaKeySize $KEY_SIZE
+checkKeyAlgorithm
 generate

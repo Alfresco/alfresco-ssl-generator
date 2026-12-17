@@ -16,6 +16,49 @@ function checkRsaKeySize {
   fi
 }
 
+# Accepted values for -keyalg: ec (ECDSA P-384) or rsa (RSA with -keysize bits)
+function checkKeyAlgorithm {
+  case "$KEY_ALG" in
+    ec)
+    ;;
+    rsa)
+      checkRsaKeySize $KEY_SIZE
+    ;;
+    *)
+      echo "Unsupported key algorithm $KEY_ALG, valid values are ec/rsa"
+      exit 1
+    ;;
+  esac
+}
+
+# Arguments for "openssl req" to create a new private key
+function newKeyArgs {
+  if [ "$KEY_ALG" == "ec" ]; then
+    echo "-newkey ec -pkeyopt ec_paramgen_curve:P-384"
+  else
+    echo "-newkey rsa:$KEY_SIZE"
+  fi
+}
+
+# Creates the CA private key in file $1, encrypted with AES-256 and password $2
+function generateCaKey {
+  if [ "$KEY_ALG" == "ec" ]; then
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 -aes256 -pass pass:$2 -out $1
+  else
+    openssl genrsa -aes256 -passout pass:$2 -out $1 $KEY_SIZE
+  fi
+}
+
+# Name of the openssl.cnf extension section for certificate type $1.
+# EC keys get the "_ec" variant, which has no keyEncipherment key usage.
+function certExtension {
+  if [ "$KEY_ALG" == "ec" ]; then
+    echo "${1}_ec"
+  else
+    echo "$1"
+  fi
+}
+
 # PASSWORD RELATED
 PASSWORD_PLACEHOLDER="password_placeholder"
 

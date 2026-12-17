@@ -23,6 +23,7 @@ RUN chmod +x ./run.sh
 
 # Default values for env variables
 ENV ALFRESCO_VERSION=enterprise \
+    KEY_ALG=ec \
     KEY_SIZE=3072 \
     KEYSTORE_TYPE=JCEKS \
     TRUSTSTORE_TYPE=JCEKS \
@@ -49,6 +50,7 @@ VOLUME ["/tmp/keystores", "/tmp/ca", "/tmp/certificates"]
 CMD ["sh", "-c", "[ \"$(ls -A /tmp/keystores)\" ] && echo \"Keystores folder is populated. Skipping generation...\" || \
 ./run.sh \
 -alfrescoversion $ALFRESCO_VERSION \
+-keyalg $KEY_ALG \
 -keysize $KEY_SIZE \
 -keystoretype $KEYSTORE_TYPE \
 -truststoretype $TRUSTSTORE_TYPE \

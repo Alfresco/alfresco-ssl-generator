@@ -32,7 +32,9 @@ SERVICE_SERVER_NAME=localhost
 
 # Root CA Password
 ROOT_CA_PASS=
-# RSA key length (3072, 4096), at least 3072
+# Key algorithm for new keys: ec (ECDSA P-384) or rsa
+KEY_ALG=ec
+# RSA key length (3072, 4096), at least 3072. Used only with -keyalg rsa
 KEY_SIZE=3072
 # Keystore format (PKCS12, JKS, JCEKS)
 KEYSTORE_TYPE=JCEKS
@@ -117,10 +119,10 @@ function generate {
   FILE_NAME=$SERVICE_NAME$FILE_SUFFIX
 
   #Generate key and CSR
-  openssl req -newkey rsa:$KEY_SIZE -nodes -out $CERTIFICATES_DIR/$FILE_NAME.csr -keyout $CERTIFICATES_DIR/$FILE_NAME.key -subj "$SERVICE_CERT_DNAME"
+  openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/$FILE_NAME.csr -keyout $CERTIFICATES_DIR/$FILE_NAME.key -subj "$SERVICE_CERT_DNAME"
 
   #Sign CSR with CA
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $EXTENSION -passin pass:$ROOT_CA_PASS -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension $EXTENSION) -passin pass:$ROOT_CA_PASS -batch -notext \
   -in $CERTIFICATES_DIR/$FILE_NAME.csr -out $CERTIFICATES_DIR/$FILE_NAME.cer
 
   #Export keystore with key and certificate
@@ -196,7 +198,12 @@ do
             ROOT_CA_PASS=$2
             shift
         ;;
-        # 2048, 4096, ...
+        # ec (ECDSA P-384, default) or rsa
+        -keyalg)
+            KEY_ALG=$2
+            shift
+        ;;
+        # 3072, 4096, ... (only for -keyalg rsa)
         -keysize)
             KEY_SIZE=$2
             shift
@@ -248,6 +255,7 @@ do
             echo "  -alias"
             echo "  -role"
             echo "  -rootcapass"
+            echo "  -keyalg"
             echo "  -keysize"
             echo "  -keystoretype"
             echo "  -keystorepass"
@@ -263,5 +271,5 @@ do
     shift
 done
 
-checkRsaKeySize $KEY_SIZE
+checkKeyAlgorithm
 generate

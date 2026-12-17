@@ -101,6 +101,33 @@ Both Oracle JRE 11 and OpenJDK JRE 11 can be used, just follow the installation 
 >> Remember to add `keytool` program to system path.
 
 
+## Cryptographic defaults
+
+The scripts use these defaults for new keystores and truststores:
+
+| Item | Default | Option |
+|-|-|-|
+| Key of the CA and of the certificates | ECDSA P-384 | `-keyalg rsa` with `-keysize 3072` or more |
+| Signature of the certificates | SHA-384 | none |
+| Validity of the certificates | 730 days | `-validityduration` (`run_additional`) |
+| Validity of the CA | 1825 days (`run`), 365 days (`run_ca`) | `-cavalidityduration`, `-validityduration` |
+| Passwords of `run` | random, written to `keystores/passwords.properties` | `-keystorepass`, `-truststorepass`, `-encstorepass`, `-encmetadatapass` |
+| Metadata encryption key | AES-256, in both formats | `-enckeyalg DESede` |
+
+The reasons:
+
+* In December 2026 the NSA asked to move faster to post-quantum cryptography. Its guidance does not approve elliptic curves other than P-384 and P-521. Many experts read this as a sign that 256-bit curves and RSA 2048 are weaker than we thought. Their advice for a private PKI is ML-DSA, or P-384 or RSA 3072 until ML-DSA is ready. See [Bruce Schneier](https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html) and [Filippo Valsorda](https://words.filippo.io/nsa-advisory/).
+* Java does not support ML-DSA certificates in TLS yet, so these scripts use P-384.
+* DESede (Triple DES) is deprecated. Alfresco reads AES keys in both keystore formats.
+
+These scripts do not choose the TLS key exchange. The Java runtime of each Alfresco service does. Hybrid post-quantum key exchange (`X25519MLKEM768`) is on by default in Java 25.0.5 and later, and it is planned for Java 21.0.14.
+
+Use `-keyalg rsa -keysize 3072` only when a client cannot use ECDSA keys.
+
+**Existing installations**
+
+Keystores made with older versions of these scripts keep working. To move to the new defaults, create a new set of keystores and truststores, replace them in every service at the same time, and restart the services. Do not replace the metadata encryption keystore of an existing installation: the Repository needs the old key to read data that is already encrypted. Use `-enckeyalg DESede` only when you must create a new keystore that matches an old DESede setup.
+
 ## Parameters
 
 Both command line scripts and Docker Image resources can be parametrised by using external parameter values. Different options are described in the table below.

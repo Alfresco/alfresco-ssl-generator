@@ -147,6 +147,14 @@ function generate {
   -srckeypass "$KEYSTORE_PASS" -destkeypass "$KEYSTORE_PASS" \
   -noprompt
 
+  # A PKCS12 client keystore can be imported into a browser. The macOS Keychain imports PKCS12 files
+  # only with 3DES encryption and a SHA-1 MAC, so a copy in that format is written next to the keystore.
+  if [ "$ROLE" == "client" ] && [ "$(echo "$KEYSTORE_TYPE" | tr '[:lower:]' '[:upper:]')" == "PKCS12" ]; then
+    openssl pkcs12 -export -out ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.p12 -inkey $CERTIFICATES_DIR/$FILE_NAME.key \
+    -in $CERTIFICATES_DIR/$FILE_NAME.cer -password "pass:$KEYSTORE_PASS" -certfile $CA_DIR/certs/ca.cert.pem \
+    -name $ALIAS -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
+  fi
+
   #Import CA certificate into Service keystore, for complete certificate chain
   keytool -importcert -noprompt -alias ssl.alfresco.ca -file $CA_DIR/certs/ca.cert.pem \
   -keystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.keystore -storetype $KEYSTORE_TYPE -storepass "$KEYSTORE_PASS"

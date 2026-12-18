@@ -48,12 +48,7 @@ echo "Checking solr browser"
 validateKeystore keystores/client/browser.p12 keystorepass PKCS12 "1"
 validateCertificate keystores/client/browser.p12 keystorepass "Owner: CN=Custom Browser Client, OU=Unknown, O=Alfresco Software Ltd., ST=UK, C=GB"
 validateCertificate keystores/client/browser.p12 keystorepass "Issuer: CN=Custom Alfresco CA, OU=Unknown, O=Alfresco Software Ltd., L=Maidenhead, ST=UK, C=GB"
-# The macOS Keychain imports only 3DES encryption with a SHA-1 MAC
-BROWSER_P12_INFO=$(openssl pkcs12 -in keystores/client/browser.p12 -passin pass:keystorepass -info -noout 2>&1)
-if ! echo "$BROWSER_P12_INFO" | grep -q "^MAC: sha1" || echo "$BROWSER_P12_INFO" | grep -q "PBES2"; then
-  echo "browser.p12 must use 3DES encryption and a SHA-1 MAC"
-  exit 1
-fi
+validateBrowserP12 keystores/client/browser.p12 keystorepass
 
 echo "Checking sharedFileStore"
 validateKeystore keystores/sharedFileStore/sharedFileStore.keystore additionalkeystorepass PKCS12 "sharedfilestore" "ssl.alfresco.ca"
@@ -123,5 +118,22 @@ validatePropertyLine classic/keystores/alfresco/keystore-passwords.properties "m
 validatePropertyLine classic/keystores/alfresco/keystore-passwords.properties "metadata.password=metadata"
 (cd classicaes && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass metadata -alfrescoformat classic -enckeyalg aes > /dev/null)
 validatePropertyLine classicaes/keystores/alfresco/keystore-passwords.properties "metadata.algorithm=AES"
+
+echo "Checking run.sh refuses an invalid Root CA validity before it writes any file"
+mkdir -p badca
+(cd badca && expectFailureWithMessage "run.sh with a Root CA validity of abc" "Validity of the Root CA must be" bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -cavalidityduration abc)
+if [ -e badca/keystores ]; then
+  echo "run.sh must not create the keystores folder when the Root CA validity is invalid"
+  exit 1
+fi
+
+echo "Checking run.sh ignores hidden files in the keystores folder"
+mkdir -p hidden/keystores
+touch hidden/keystores/.DS_Store
+(cd hidden && bash ${SCRIPT_DIR}/../../ssl-tool/run.sh -alfrescoversion community -keystorepass keystorepass -truststorepass truststorepass -encstorepass encryption -encmetadatapass encryption -alfrescoformat $ALFRESCO_FORMAT > /dev/null)
+if [ ! -f hidden/keystores/alfresco/ssl.keystore ]; then
+  echo "run.sh must generate the stores when the keystores folder has only hidden files"
+  exit 1
+fi
 
 echo "Success"

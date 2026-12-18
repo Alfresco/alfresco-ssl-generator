@@ -166,6 +166,15 @@ function validateOwnerOnly {
 }
 
 # The command after the description and the message must fail, and print the message
+# The macOS Keychain imports PKCS12 files only with 3DES encryption and a SHA-1 MAC
+function validateBrowserP12 {
+  info=$(openssl pkcs12 -in "$1" -passin "pass:$2" -info -noout 2>&1)
+  if ! echo "$info" | grep -q "^MAC: sha1" || echo "$info" | grep -q "PBES2"; then
+    echo "$1 must use 3DES encryption and a SHA-1 MAC"
+    exit 1
+  fi
+}
+
 function expectFailureWithMessage {
   description=$1
   message=$2

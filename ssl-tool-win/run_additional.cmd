@@ -274,6 +274,9 @@ IF NOT "%ROLE%" == "client" (
 
 SET FILE_NAME=%SERVICE_NAME%%FILE_SUFFIX%
 
+CALL ./utils_key_algorithm.cmd -createparameters
+IF ERRORLEVEL 1 EXIT /b 1
+
 REM Generate key and CSR
 openssl req %NEW_KEY_ARGS% -nodes -out %CERTIFICATES_DIR%\%FILE_NAME%.csr -keyout %CERTIFICATES_DIR%\%FILE_NAME%.key -subj "%SERVICE_CERT_DNAME%"
 
@@ -291,6 +294,14 @@ openssl ca -config openssl.cnf -extensions %EXTENSION%%EXT_SUFFIX% -days %VALIDI
 REM Export keystore with key and certificate
 openssl pkcs12 -export -out %CERTIFICATES_DIR%\%FILE_NAME%.p12 -inkey %CERTIFICATES_DIR%\%FILE_NAME%.key ^
 -in %CERTIFICATES_DIR%\%FILE_NAME%.cer -password pass:!KEYSTORE_PASS! -certfile %CA_DIR%\certs\ca.cert.pem
+
+REM A PKCS12 client keystore can be imported into a browser. The macOS Keychain imports PKCS12 files
+REM only with 3DES encryption and a SHA-1 MAC, so a copy in that format is written next to the keystore.
+IF "%ROLE%" == "client" IF /I "%KEYSTORE_TYPE%" == "PKCS12" (
+  openssl pkcs12 -export -out %SERVICE_KEYSTORES_DIR%\%FILE_NAME%.p12 -inkey %CERTIFICATES_DIR%\%FILE_NAME%.key ^
+  -in %CERTIFICATES_DIR%\%FILE_NAME%.cer -password pass:!KEYSTORE_PASS! -certfile %CA_DIR%\certs\ca.cert.pem ^
+  -name %ALIAS% -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
+)
 
 REM Convert keystore to desired format, set alias
 keytool -importkeystore ^

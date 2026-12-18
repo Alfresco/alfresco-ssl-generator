@@ -5,6 +5,12 @@ CA_DIR=ca
 KEYSTORES_DIR=keystores
 CERTIFICATES_DIR=certificates
 
+# Succeeds when the folder has files or folders whose names do not start with a dot.
+# Hidden files such as .DS_Store or .gitkeep do not count as generated stores.
+function hasVisibleFiles {
+  [ -n "$(find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' -print 2>/dev/null | head -n 1)" ]
+}
+
 # KEY ALGORITHM
 # Smallest RSA modulus accepted for new keys.
 MIN_RSA_KEY_SIZE=3072

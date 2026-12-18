@@ -1,0 +1,7 @@
+# The image copies only these files. Everything else stays out of the build context,
+# including generated keystores, private keys and password files.
+*
+!ssl-tool/openssl.cnf
+!ssl-tool/run.sh
+!ssl-tool/utils.sh
+!docker/generate-stores.sh

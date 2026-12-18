@@ -75,6 +75,8 @@ echo "Checking solr browser"
 validateKeystore keystores/client/browser_client.keystore browserkeystorepass PKCS12 "browser"
 validateCertificate keystores/client/browser_client.keystore browserkeystorepass "Owner: CN=Custom Browser Client, OU=Unknown, O=Alfresco Software Ltd., ST=UK, C=GB"
 validateCertificate keystores/client/browser_client.keystore browserkeystorepass "Issuer: CN=Custom Alfresco CA, OU=Unknown, O=Alfresco Software Ltd., L=Maidenhead, ST=UK, C=GB"
+validateBrowserP12 keystores/client/browser_client.p12 browserkeystorepass
+validateCertificate keystores/client/browser_client.p12 browserkeystorepass "Owner: CN=Custom Browser Client, OU=Unknown, O=Alfresco Software Ltd., ST=UK, C=GB"
 
 echo "Checking sharedFileStore"
 validateValidityDays certificates/sharedFileStore.cer 30

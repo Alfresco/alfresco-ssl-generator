@@ -101,7 +101,8 @@ IF NOT "%1"=="" (
 CALL ./utils_key_algorithm.cmd
 IF ERRORLEVEL 1 EXIT /b 1
 
-IF %VALIDITY_DURATION% LSS 1 (
+ECHO %VALIDITY_DURATION%| findstr /R "^[1-9][0-9]*$" >nul
+IF ERRORLEVEL 1 (
   ECHO Minimum validity of Root CA is 1 day
   EXIT /b 1
 )
@@ -126,6 +127,9 @@ REM ------------
 mkdir %CA_DIR%\certs %CA_DIR%\crl %CA_DIR%\newcerts %CA_DIR%\private
 TYPE nul > %CA_DIR%\index.txt
 ECHO 1000 > %CA_DIR%\serial
+
+CALL ./utils_key_algorithm.cmd -createparameters
+IF ERRORLEVEL 1 EXIT /b 1
 
 IF "%KEY_ALG%"=="ec" (
   openssl genpkey -paramfile "%EC_PARAM_FILE%" -aes256 -pass pass:!KEYSTORE_PASS! -out %CA_DIR%\private\ca.key.pem

@@ -27,10 +27,6 @@ services:
           context: ./alfresco
           args:
             ALFRESCO_TAG: ${ALFRESCO_TAG}
-            TRUSTSTORE_TYPE: ${TRUSTSTORE_TYPE}
-            TRUSTSTORE_PASS: ${TRUSTSTORE_PASS}
-            KEYSTORE_TYPE: ${KEYSTORE_TYPE}
-            KEYSTORE_PASS: ${KEYSTORE_PASS}
         mem_limit: 1900m
         depends_on:
             ssl:

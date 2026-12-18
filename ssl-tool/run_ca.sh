@@ -60,13 +60,13 @@ function readKeystorePassword {
 # Generates CA
 function generate {
 
-  if [ $VALIDITY_DURATION -lt 1 ]; then
+  if ! [[ "$VALIDITY_DURATION" =~ ^[0-9]+$ ]] || [ $VALIDITY_DURATION -lt 1 ]; then
     echo "Minimum validity of Root CA is 1 day"
     exit 1
   fi
 
   # If target folder for Keystores is not empty, skip generation
-  if [ "$(ls -A $KEYSTORES_DIR)" ]; then
+  if hasVisibleFiles $KEYSTORES_DIR; then
     echo "Keystores folder is not empty, skipping generation process..."
     exit 1
   fi

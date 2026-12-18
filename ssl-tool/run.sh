@@ -133,7 +133,7 @@ function generate {
   resolveEncryptionKeyAlgorithm $ALFRESCO_FORMAT
 
   # If target folder for Keystores is not empty, skip generation
-  if [ "$(ls -A $KEYSTORES_DIR)" ]; then
+  if hasVisibleFiles $KEYSTORES_DIR; then
     echo "Keystores folder is not empty, skipping generation process..."
     exit 1
   fi
@@ -521,6 +521,10 @@ done
 
 # Generating keystores, truststores and certificates
 checkKeyAlgorithm
+if ! [[ "$CA_VALIDITY_DURATION" =~ ^[0-9]+$ ]] || [ $CA_VALIDITY_DURATION -lt 1 ]; then
+  echo "Validity of the Root CA must be at least 1 day"
+  exit 1
+fi
 if ! [[ "$CERT_VALIDITY_DURATION" =~ ^[0-9]+$ ]] || [ $CERT_VALIDITY_DURATION -lt 1 ]; then
   echo "Validity of the certificates must be at least 1 day"
   exit 1

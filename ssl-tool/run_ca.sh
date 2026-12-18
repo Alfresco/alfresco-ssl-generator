@@ -19,13 +19,16 @@ CA_DNAME="/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom
 # Alfresco and SOLR server names, to be used as Alternative Name in the certificates
 CA_SERVER_NAME=localhost
 
-# RSA key length (2048, 4096)
-KEY_SIZE=2048
+# Key algorithm for new keys: ec (ECDSA P-384) or rsa.
+# When empty: ec, or rsa when KEY_SIZE is set
+KEY_ALG=
+# RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+KEY_SIZE=
 # Password placeholder
 KEYSTORE_PASS=$PASSWORD_PLACEHOLDER
 
-#If not set, assume it's a testing environment, Root CA of a testing environment shouldn't last more than a day
-VALIDITY_DURATION=365
+# Validity of the Root CA in days (5 years). Longer than the 730 day default of run_additional.sh certificates
+VALIDITY_DURATION=1825
 
 # SCRIPT
 function cleanupFolders {
@@ -81,17 +84,17 @@ function generate {
   touch $CA_DIR/index.txt
   echo 1000 > $CA_DIR/serial
 
-  openssl genrsa -aes256 -passout pass:$KEYSTORE_PASS -out $CA_DIR/private/ca.key.pem $KEY_SIZE
+  generateCaKey $CA_DIR/private/ca.key.pem "$KEYSTORE_PASS"
   chmod 400 $CA_DIR/private/ca.key.pem
 
   subjectAlternativeNames $CA_SERVER_NAME
 
   openssl req -config $SCRIPT_DIR/openssl.cnf \
         -key $CA_DIR/private/ca.key.pem \
-        -new -x509 -days $VALIDITY_DURATION -sha256 -extensions v3_ca \
+        -new -x509 -days $VALIDITY_DURATION -sha384 -extensions v3_ca \
         -out $CA_DIR/certs/ca.cert.pem \
         -subj "$CA_DNAME" \
-        -passin pass:$KEYSTORE_PASS
+        -passin "pass:$KEYSTORE_PASS"
   chmod 444 $CA_DIR/certs/ca.cert.pem
 }
 
@@ -100,7 +103,12 @@ function generate {
 while test $# -gt 0
 do
     case "$1" in
-        # 2048, 4096, ...
+        # ec (ECDSA P-384, default) or rsa
+        -keyalg)
+            KEY_ALG=$2
+            shift
+        ;;
+        # 3072, 4096, ... (RSA only; without -keyalg it selects RSA)
         -keysize)
             KEY_SIZE=$2
             shift
@@ -128,6 +136,7 @@ do
         *)
             echo "An invalid parameter was received: $1"
             echo "Allowed parameters:"
+            echo "  -keyalg"
             echo "  -keysize"
             echo "  -keystorepass"
             echo "  -certdname"
@@ -140,4 +149,5 @@ do
 done
 
 # Generating CA
+checkKeyAlgorithm
 generate

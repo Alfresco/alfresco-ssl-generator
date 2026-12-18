@@ -1,136 +1,80 @@
 # Docker Compose samples for Alfresco SSL/TLS with custom certificates
 
-Community and Enterprise Docker Compose templates are provided in order to describe the use of Alfresco Base SSL Image in this scenario.
+These samples show how to use the *Alfresco Base SSL* image to create the keystores and truststores for mutual TLS (mTLS) between the Alfresco Repository and SOLR.
+
+* `community`: ACS 26.3 Community with Search Services 2.0. The image tags come from the official ACS 26.3 Docker Compose files ([Alfresco/acs-deployment](https://github.com/Alfresco/acs-deployment/tree/master/docker-compose)).
+* `enterprise`: an older ACS Enterprise sample with Insight Engine and Zeppelin. It has not been updated to ACS 26.3.
+
+## Running the community sample
+
+```
+$ cd docker-compose/community
+$ docker compose up --build
+```
+
+The `ssl` service builds the *Alfresco Base SSL* image from the root folder of this repository. It writes the stores to the `keystores` folder and stops. The other services start after it.
+
+| Service | URL |
+|-|-|
+| Repository | http://localhost:8082/alfresco |
+| Share | http://localhost:8080/share |
+| SOLR Web Console | https://localhost:8083/solr, with the `keystores/client/browser.p12` certificate installed in the browser |
+
+The Repository listens on port 8443 for SOLR. This port accepts only TLS 1.3 and requires a client certificate signed by the generated CA.
 
 ## Environment variables
 
-Shared environment variable values are included in `.env` file in the root folder.
+The `.env` file in each sample folder holds the image tags and the SSL settings. The community sample uses:
 
 ```
-$ cat .env
+ALFRESCO_TAG=26.3.0
+SHARE_TAG=26.3.0
+POSTGRES_TAG=17.9
+SEARCH_TAG=2.0.24
+ACTIVE_MQ_TAG=6.2.9-jre17-rockylinux8
+TRANSFORM_CORE_AIO_TAG=5.5.0
 
 # SSL Env Variables
 ALFRESCO_VERSION=community
-KEY_SIZE=2048
 KEYSTORE_TYPE=JCEKS
 TRUSTSTORE_TYPE=JCEKS
 KEYSTORE_PASS=keystore
 TRUSTSTORE_PASS=truststore
+ENC_STORE_PASS=encryption
 ```
 
-These values are used in Docker Compose service description.
+Change the three passwords before you use the sample for anything other than a test. The same values go to the `ssl` service, which creates the stores, and to the Repository and SOLR, which read them.
 
-*Alfresco* service uses truststore and keystore type and password.
-
-```
-alfresco:
-    build:
-      context: ./alfresco
-      args:
-        TRUSTSTORE_TYPE: ${TRUSTSTORE_TYPE}
-        TRUSTSTORE_PASS: ${TRUSTSTORE_PASS}
-        KEYSTORE_TYPE: ${KEYSTORE_TYPE}
-        KEYSTORE_PASS: ${KEYSTORE_PASS}
-```
-
-*SOLR* service uses truststore and keystore type and password. And also truststore and keystore files location.
-
-```
-solr6:
-    build:
-      context: ./solr6
-      args:
-        TRUSTSTORE_TYPE: ${TRUSTSTORE_TYPE}
-        KEYSTORE_TYPE: ${KEYSTORE_TYPE}
-    environment:
-        SOLR_SSL_TRUST_STORE: "/opt/alfresco-search-services/keystore/ssl.repo.client.truststore"
-        SOLR_SSL_TRUST_STORE_PASSWORD: "${TRUSTSTORE_PASS}"
-        SOLR_SSL_TRUST_STORE_TYPE: "${TRUSTSTORE_TYPE}"
-        SOLR_SSL_KEY_STORE: "/opt/alfresco-search-services/keystore/ssl.repo.client.keystore"
-        SOLR_SSL_KEY_STORE_PASSWORD: "${KEYSTORE_PASS}"
-        SOLR_SSL_KEY_STORE_TYPE: "${KEYSTORE_TYPE}"
-        "
-```
-
-*Zeppelin* service uses truststore and keystore type and password. And also truststore and keystore files location.
-
-```
-zeppelin:
-    build:
-      context: ./zeppelin
-      args:
-        TRUSTSTORE_TYPE: ${TRUSTSTORE_TYPE}
-        KEYSTORE_TYPE: ${KEYSTORE_TYPE}
-    environment:
-        JAVA_OPTS: "
-            -Djavax.net.ssl.keyStore=/zeppelin/keystore/ssl.repo.client.keystore
-            -Djavax.net.ssl.keyStorePassword=${KEYSTORE_PASS}
-            -Djavax.net.ssl.keyStoreType=${KEYSTORE_TYPE}
-            -Djavax.net.ssl.trustStore=/zeppelin/keystore/ssl.repo.client.truststore
-            -Djavax.net.ssl.trustStorePassword=${TRUSTSTORE_PASS}
-            -Djavax.net.ssl.trustStoreType=${TRUSTSTORE_TYPE}
-        "
-```
-
-These values are also used by *Alfresco Base SSL* Container to produce keystores, truststores and certificates.
-
-```
-ssl:
-    image: alfresco/ssl-base
-    environment:
-        ALFRESCO_VERSION: ${ALFRESCO_VERSION}
-        KEY_SIZE: ${KEY_SIZE}
-        TRUSTSTORE_TYPE: ${TRUSTSTORE_TYPE}
-        TRUSTSTORE_PASS: ${TRUSTSTORE_PASS}
-        KEYSTORE_TYPE: ${KEYSTORE_TYPE}
-        KEYSTORE_PASS: ${KEYSTORE_PASS}
-```
+* `KEYSTORE_PASS` and `KEYSTORE_TYPE`: the keystores with the private keys of the Repository (`ssl.keystore`) and SOLR (`ssl-repo-client.keystore`).
+* `TRUSTSTORE_PASS` and `TRUSTSTORE_TYPE`: the truststores with the CA certificate (`ssl.truststore`, `ssl-repo-client.truststore`).
+* `ENC_STORE_PASS`: the metadata encryption keystore (`keystore`, AES-256, PKCS12). A PKCS12 store uses the same password for the store and for the key.
 
 ## Mounted volumes
 
-*Alfresco Base SSL* service will produce `keystores` folder on a mounted volume, what allows to share every specific configuration with Alfresco, SOLR and Zeppelin services.
-
 ```
 ssl:
-    image: alfresco/ssl-base
     volumes:
-        - ./keystores:/keystores
+        - ./keystores:/tmp/keystores
 
 alfresco:
-    build:
-      context: ./alfresco
     volumes:
-        - ./keystores/alfresco:/usr/local/tomcat/alf_data/keystore
+        - ./keystores/alfresco:/usr/local/tomcat/keystore
 
 solr6:
-    build:
-      context: ./solr6
     volumes:
-        - ./keystores/solr:/opt/alfresco-insight-engine/keystore
-
-zeppelin:
-    build:
-      context: ./zeppelin
-    volumes:
-        - ./keystores/zeppelin:/zeppelin/keystore
-
+        - ./keystores/solr:/opt/alfresco-search-services/keystore
 ```
 
-*Alfresco Base SSL* will produce `keystores` folder only when this folder is empty, so it can be used safely during re-starts. To generate new certificates, `keystores` folder can be removed and a new configuration will be created when starting Docker Compose again.
-
+The `ssl` service creates the `keystores` folder only when it is empty, so restarts keep the same stores. To create new stores, stop the services, remove the `keystores` folder, and start again. Do not remove the metadata encryption keystore (`keystores/alfresco/keystore`) of an installation that has data: the Repository needs it to read data that is already encrypted.
 
 ## Custom Dockerfiles
 
-Several customisations have been added to default Alfresco Docker images to include specific settings from `keystores`.
-
 **Alfresco Dockerfile**
 
-Environment variable values are used in Alfresco Dockerfile to set SSL properties in `alfresco-global.properties` and Tomcat SSL Connector.
+Adds the Tomcat connector on port 8443 for SOLR: TLS 1.3 only, a client certificate is required, and the keystore and truststore come from `/usr/local/tomcat/keystore`. The store passwords and types are build arguments. The Repository reads the stores and the metadata encryption keystore through `JAVA_OPTS` in `docker-compose.yml`.
 
 **SOLR Dockerfile**
 
-Environment variable values are used in SOLR Dockerfile to set SSL properties in `solrcore.properties` from rerank template, what is used as template to generate `alfresco` and `archive` SOLR cores.
+Sets the mTLS properties in `solrcore.properties` of the rerank template, which is used to create the `alfresco` and `archive` cores. The store passwords come from `SOLR_OPTS` in `docker-compose.yml`, so no password files are needed.
 
-**Zeppelin Dockerfile**
-
-Environment variable values are used in Zeppelin Dockerfile to set SSL properties in `interpreter.json`, what defines the communication with Alfresco Repository.
+The passwords are not in `JAVA_TOOL_OPTIONS`, because the JVM prints the value of `JAVA_TOOL_OPTIONS` to the log at startup. They are still visible in the process list and in `docker inspect`.

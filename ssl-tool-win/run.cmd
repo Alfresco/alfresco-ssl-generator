@@ -1,4 +1,6 @@
 @ECHO OFF
+REM Keep the passwords and other variables of this script out of the calling cmd session
+SETLOCAL
 
 REM This script generates certificates for Repository and SOLR TLS/SSL Mutual Auth Communication:
 REM
@@ -74,24 +76,35 @@ SET CA_SERVER_NAME=localhost
 SET ALFRESCO_SERVER_NAME=localhost
 SET SOLR_SERVER_NAME=localhost
 
-REM RSA key length (2048, 4096)
-SET KEY_SIZE=2048
+REM Key algorithm for new keys: ec for ECDSA P-384, or rsa.
+REM When not set: ec, or rsa when KEY_SIZE is set
+SET KEY_ALG=
+REM RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+SET KEY_SIZE=
 
 REM Keystore format (PKCS12, JKS, JCEKS)
 SET KEYSTORE_TYPE=JCEKS
 REM Truststore format (JKS, JCEKS)
 SET TRUSTSTORE_TYPE=JCEKS
 
-REM Default password for every keystore and private key
-SET KEYSTORE_PASS=keystore
-REM Default password for every truststore
-SET TRUSTSTORE_PASS=truststore
+REM Password for every keystore and private key. A random one is generated when not set
+SET KEYSTORE_PASS=
+REM Password for every truststore. A random one is generated when not set
+SET TRUSTSTORE_PASS=
+REM Encryption secret key passwords. Random ones are generated when not set
+SET ENC_STORE_PASS=
+SET ENC_METADATA_PASS=
+REM File that receives the generated passwords
+SET GENERATED_PASSWORDS_FILE=passwords.properties
 
-REM Encryption secret key passwords
-SET ENC_STORE_PASS=password
-SET ENC_METADATA_PASS=password
+REM Root CA validity in days, 5 years
+SET CA_VALIDITY_DURATION=1825
+REM Validity of the certificates in days
+SET CERT_VALIDITY_DURATION=730
 
-SET CA_VALIDITY_DURATION=7300
+REM Metadata encryption key algorithm: AES for AES-256, or DESede.
+REM When not set: AES for "current" format, DESede for "classic" format
+SET ENC_KEY_ALGORITHM=
 
 REM Parse params from command line
 :loop
@@ -99,6 +112,13 @@ IF NOT "%1"=="" (
   IF "%1"=="-alfrescoversion" (
     SHIFT
     SET ALFRESCO_VERSION=%2
+    SHIFT
+    GOTO loop
+  )
+  REM ec for ECDSA P-384, the default, or rsa
+  IF "%1"=="-keyalg" (
+    SHIFT
+    SET KEY_ALG=%~2
     SHIFT
     GOTO loop
   )
@@ -192,15 +212,42 @@ IF NOT "%1"=="" (
     SHIFT
     GOTO loop
   )
+  REM Metadata encryption key algorithm: AES, the default, or DESede
+  IF "%1"=="-enckeyalg" (
+    SHIFT
+    SET ENC_KEY_ALGORITHM=%~2
+    SHIFT
+    GOTO loop
+  )
   IF "%1"=="-cavalidityduration" (
     SHIFT
     SET CA_VALIDITY_DURATION=%~2
     SHIFT
     GOTO loop
   )
+  REM Validity of the certificates signed by the Root CA, in days
+  IF "%1"=="-certvalidityduration" (
+    SHIFT
+    SET CERT_VALIDITY_DURATION=%~2
+    SHIFT
+    GOTO loop
+  )
   ECHO "An invalid parameter was received: %1"
-  EXIT /b
+  EXIT /b 1
 )
+
+CALL ./utils_key_algorithm.cmd
+IF ERRORLEVEL 1 EXIT /b 1
+
+ECHO %CERT_VALIDITY_DURATION%| findstr /R "^[1-9][0-9]*$" >nul
+IF ERRORLEVEL 1 (
+  ECHO Validity of the certificates must be at least 1 day
+  EXIT /b 1
+)
+REM SET /A uses 32-bit integers: more than 24855 days in seconds does not fit
+ECHO %CERT_VALIDITY_DURATION%| findstr /R "^[0-9][0-9][0-9][0-9][0-9][0-9]" >nul
+IF NOT ERRORLEVEL 1 GOTO :validityTooLong
+IF %CERT_VALIDITY_DURATION% GTR 24855 GOTO :validityTooLong
 
 REM Folder where keystores, truststores and cerfiticates are generated
 SET KEYSTORES_DIR=keystores
@@ -217,11 +264,25 @@ IF "%ALFRESCO_FORMAT%" == "current" (
   SET ENC_STORE_TYPE=JCEKS
 )
 
-REM Key algorithm: AES (default for "current"), DESede (default for "classic")
-IF "%ALFRESCO_FORMAT%" == "current" (
+REM Key algorithm: AES-256 for "current", DESede for "classic", unless -enckeyalg is given
+IF NOT DEFINED ENC_KEY_ALGORITHM (
+  IF "%ALFRESCO_FORMAT%" == "current" (
+    SET ENC_KEY_ALGORITHM=AES
+  ) ELSE (
+    SET ENC_KEY_ALGORITHM=DESede
+  )
+)
+IF /I "%ENC_KEY_ALGORITHM%" == "AES" SET ENC_KEY_ALGORITHM=AES
+IF /I "%ENC_KEY_ALGORITHM%" == "DESede" SET ENC_KEY_ALGORITHM=DESede
+IF "%ENC_KEY_ALGORITHM%" == "AES" (
   SET ENC_KEY_ALG=-keyalg AES -keysize 256
-) ELSE (
+) ELSE IF "%ENC_KEY_ALGORITHM%" == "DESede" (
+  ECHO Warning: DESede, Triple DES, is deprecated. Use it only for ACS versions before 7.0, or to match the metadata encryption key of an existing installation.
+  ECHO For an AES-256 key use -enckeyalg AES, and set encryption.keyAlgorithm=AES and encryption.cipherAlgorithm=AES/CBC/PKCS5Padding in the Repository.
   SET ENC_KEY_ALG=-keyalg DESede
+) ELSE (
+  ECHO Unsupported encryption key algorithm %ENC_KEY_ALGORITHM%, valid values are AES/DESede
+  EXIT /b 1
 )
 
 REM If target folder for Keystores is not empty, skip generation
@@ -240,6 +301,24 @@ IF NOT EXIST "%KEYSTORES_DIR%" (
 ) ELSE (
   del /q %KEYSTORES_DIR%/*
 )
+
+REM Create the passwords file, readable only by the current user, before any password is written to it
+SET PASSWORDS_NEEDED=
+IF NOT DEFINED KEYSTORE_PASS SET PASSWORDS_NEEDED=true
+IF NOT DEFINED TRUSTSTORE_PASS SET PASSWORDS_NEEDED=true
+IF NOT DEFINED ENC_STORE_PASS SET PASSWORDS_NEEDED=true
+IF NOT "%ALFRESCO_FORMAT%" == "current" IF NOT DEFINED ENC_METADATA_PASS SET PASSWORDS_NEEDED=true
+IF DEFINED PASSWORDS_NEEDED CALL :createPasswordsFile
+
+REM Generate a random password for each password that is not set
+IF NOT DEFINED KEYSTORE_PASS CALL :generatePassword KEYSTORE_PASS keystore.password
+IF NOT DEFINED TRUSTSTORE_PASS CALL :generatePassword TRUSTSTORE_PASS truststore.password
+SET ENC_STORE_PASS_GENERATED=
+IF NOT DEFINED ENC_STORE_PASS SET ENC_STORE_PASS_GENERATED=true
+IF NOT DEFINED ENC_STORE_PASS CALL :generatePassword ENC_STORE_PASS encryption.keystore.password
+REM The "current" metadata keystore is PKCS12, where keytool uses the store password for the key too
+IF "%ALFRESCO_FORMAT%" == "current" CALL :useStorePasswordForMetadata
+IF NOT DEFINED ENC_METADATA_PASS CALL :generatePassword ENC_METADATA_PASS encryption.metadata.password
 
 REM Create folders for truststores, keystores and certificates
 IF NOT EXIST "%ALFRESCO_KEYSTORES_DIR%" (
@@ -287,22 +366,34 @@ mkdir ca\certs ca\crl ca\newcerts ca\private
 TYPE nul > ca\index.txt
 ECHO 1000 > ca\serial
 
-openssl genrsa -aes256 -passout pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem %KEY_SIZE%
+IF "%KEY_ALG%"=="ec" (
+  openssl genpkey -paramfile "%EC_PARAM_FILE%" -aes256 -pass pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem
+) ELSE (
+  openssl genrsa -aes256 -passout pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem %KEY_SIZE%
+)
 
 CALL :subjectAlternativeNames %CA_SERVER_NAME%
 openssl req -config openssl.cnf ^
       -key ca\private\ca.key.pem ^
-      -new -x509 -days %CA_VALIDITY_DURATION% -sha256 -extensions v3_ca ^
+      -new -x509 -days %CA_VALIDITY_DURATION% -sha384 -extensions v3_ca ^
       -out ca\certs\ca.cert.pem ^
       -subj "%CA_DNAME%" ^
       -passin pass:%KEYSTORE_PASS%
 
+SET /A CERT_VALIDITY_SECONDS=%CERT_VALIDITY_DURATION%*86400
+openssl x509 -noout -in ca\certs\ca.cert.pem >nul 2>&1
+IF ERRORLEVEL 1 (
+  ECHO Warning: cannot read the CA certificate ca\certs\ca.cert.pem, so its expiry date is not checked.
+) ELSE (
+  openssl x509 -checkend %CERT_VALIDITY_SECONDS% -noout -in ca\certs\ca.cert.pem >nul || ECHO Warning: the certificates are valid for %CERT_VALIDITY_DURATION% days, but the CA certificate expires earlier.
+)
+
 REM Generate Server Certificate for Alfresco (issued by just generated CA)
 CALL :subjectAlternativeNames %ALFRESCO_SERVER_NAME%
-openssl req -newkey rsa:%KEY_SIZE% -nodes -out %CERTIFICATES_DIR%\repository.csr ^
+openssl req %NEW_KEY_ARGS% -nodes -out %CERTIFICATES_DIR%\repository.csr ^
 -keyout %CERTIFICATES_DIR%\repository.key -subj "%REPO_CERT_DNAME%"
 
-openssl ca -config openssl.cnf -extensions clientServer_cert -passin pass:%KEYSTORE_PASS% -batch -notext ^
+openssl ca -config openssl.cnf -extensions clientServer_cert%EXT_SUFFIX% -days %CERT_VALIDITY_DURATION% -passin pass:%KEYSTORE_PASS% -batch -notext ^
 -in %CERTIFICATES_DIR%\repository.csr -out %CERTIFICATES_DIR%\repository.cer
 
 openssl pkcs12 -export -out %CERTIFICATES_DIR%/repository.p12 -inkey %CERTIFICATES_DIR%\repository.key ^
@@ -310,24 +401,26 @@ openssl pkcs12 -export -out %CERTIFICATES_DIR%/repository.p12 -inkey %CERTIFICAT
 
 REM Server Certificate for SOLR (issued by just generated CA)
 CALL :subjectAlternativeNames %SOLR_SERVER_NAME%
-openssl req -newkey rsa:%KEY_SIZE% -nodes -out %CERTIFICATES_DIR%\solr.csr ^
+openssl req %NEW_KEY_ARGS% -nodes -out %CERTIFICATES_DIR%\solr.csr ^
 -keyout %CERTIFICATES_DIR%\solr.key -subj "%SOLR_CLIENT_CERT_DNAME%"
 
-openssl ca -config openssl.cnf -extensions clientServer_cert -passin pass:%KEYSTORE_PASS% -batch -notext ^
+openssl ca -config openssl.cnf -extensions clientServer_cert%EXT_SUFFIX% -days %CERT_VALIDITY_DURATION% -passin pass:%KEYSTORE_PASS% -batch -notext ^
 -in %CERTIFICATES_DIR%\solr.csr -out %CERTIFICATES_DIR%\solr.cer
 
 openssl pkcs12 -export -out %CERTIFICATES_DIR%\solr.p12 -inkey %CERTIFICATES_DIR%\solr.key ^
 -in %CERTIFICATES_DIR%\solr.cer -password pass:%KEYSTORE_PASS% -certfile ca\certs\ca.cert.pem
 
 REM Client Certificate for SOLR (issued by just generated CA)
-openssl req -newkey rsa:%KEY_SIZE% -nodes -out %CERTIFICATES_DIR%/browser.csr -keyout %CERTIFICATES_DIR%/browser.key ^
+openssl req %NEW_KEY_ARGS% -nodes -out %CERTIFICATES_DIR%/browser.csr -keyout %CERTIFICATES_DIR%/browser.key ^
 -subj "%BROWSER_CLIENT_CERT_DNAME%"
 
-openssl ca -config openssl.cnf -extensions client_cert -passin pass:%KEYSTORE_PASS% -batch -notext ^
+openssl ca -config openssl.cnf -extensions client_cert%EXT_SUFFIX% -days %CERT_VALIDITY_DURATION% -passin pass:%KEYSTORE_PASS% -batch -notext ^
 -in %CERTIFICATES_DIR%/browser.csr -out %CERTIFICATES_DIR%/browser.cer
 
+REM The macOS Keychain imports PKCS12 files only with 3DES encryption and a SHA-1 MAC
 openssl pkcs12 -export -out %CERTIFICATES_DIR%/browser.p12 -inkey %CERTIFICATES_DIR%/browser.key ^
--in %CERTIFICATES_DIR%/browser.cer -password pass:%KEYSTORE_PASS% -certfile ca/certs/ca.cert.pem
+-in %CERTIFICATES_DIR%/browser.cer -password pass:%KEYSTORE_PASS% -certfile ca/certs/ca.cert.pem ^
+-keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
 
 
 REM ------------
@@ -424,7 +517,7 @@ REM Create Alfresco Encryption password file
 ECHO aliases=metadata>> %ALFRESCO_KEYSTORES_DIR%\keystore-passwords.properties
 ECHO keystore.password=%ENC_STORE_PASS%>> %ALFRESCO_KEYSTORES_DIR%\keystore-passwords.properties
 ECHO metadata.keyData=>> %ALFRESCO_KEYSTORES_DIR%\keystore-passwords.properties
-ECHO metadata.algorithm=DESede>> %ALFRESCO_KEYSTORES_DIR%\keystore-passwords.properties
+ECHO metadata.algorithm=%ENC_KEY_ALGORITHM%>> %ALFRESCO_KEYSTORES_DIR%\keystore-passwords.properties
 ECHO metadata.password=%ENC_METADATA_PASS%>> %ALFRESCO_KEYSTORES_DIR%\keystore-passwords.properties
 
 
@@ -448,6 +541,32 @@ IF "%ALFRESCO_FORMAT%" == "current" (
     move %ZEPPELIN_KEYSTORES_DIR%\ssl.repo.client.truststore %ZEPPELIN_KEYSTORES_DIR%\ssl-repo-client.truststore
 )
 
+IF EXIST "%KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%" (
+  ECHO Generated passwords were written to %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
+)
+
+IF DEFINED EC_PARAM_FILE IF EXIST "%EC_PARAM_FILE%" del "%EC_PARAM_FILE%"
+
+GOTO :eof
+
+REM Uses the encryption keystore password for the metadata key, and records it when it was generated
+:useStorePasswordForMetadata
+IF DEFINED ENC_METADATA_PASS IF NOT "%ENC_METADATA_PASS%"=="%ENC_STORE_PASS%" ECHO Warning: -encmetadatapass is ignored for the "current" format. The metadata key uses the -encstorepass password.
+IF DEFINED ENC_STORE_PASS_GENERATED ECHO encryption.metadata.password=%ENC_STORE_PASS%>> %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
+SET ENC_METADATA_PASS=%ENC_STORE_PASS%
+GOTO :eof
+
+REM Creates the empty passwords file and gives access to the current user only
+:createPasswordsFile
+TYPE nul > %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
+icacls "%KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%" /inheritance:r /grant:r "%USERNAME%:F" >nul
+IF ERRORLEVEL 1 ECHO Warning: cannot limit access to %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE% to the current user. Other users may read the generated passwords.
+GOTO :eof
+
+REM Sets variable %1 to a random password and records it with property name %2
+:generatePassword
+FOR /F %%i IN ('openssl rand -hex 16') DO SET %1=%%i
+CALL ECHO %2=%%%1%%>> %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
 GOTO :eof
 
 REM Subject Alternative Name provided through config file substitution
@@ -474,3 +593,7 @@ IF DEFINED SERVICE_SERVER_NAME (
 )
 endlocal
 GOTO :eof
+
+:validityTooLong
+ECHO Validity of the certificates must be at most 24855 days, received: %CERT_VALIDITY_DURATION%
+EXIT /b 1

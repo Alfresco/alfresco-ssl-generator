@@ -26,13 +26,16 @@ SET CA_DNAME=/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Cus
 REM Alfresco and SOLR server names, to be used as Alternative Name in the certificates
 SET CA_SERVER_NAME=localhost
 
-REM RSA key length (2048, 4096)
-SET KEY_SIZE=2048
+REM Key algorithm for new keys: ec for ECDSA P-384, or rsa.
+REM When not set: ec, or rsa when KEY_SIZE is set
+SET KEY_ALG=
+REM RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+SET KEY_SIZE=
 REM Default password for every keystore and private key
 SET KEYSTORE_PASS=password_placeholder
 
-REM If not set, assume it's a testing environment, Root CA of a testing environment shouldn't last more than a day
-SET VALIDITY_DURATION=365
+REM Validity of the Root CA in days (5 years). Longer than the 730 day default of run_additional.cmd certificates
+SET VALIDITY_DURATION=1825
 
 REM Parse params from command line
 :loop
@@ -42,7 +45,14 @@ IF NOT "%1"=="" (
 	SHIFT
 	GOTO loop
   )
-  REM 2048, 4096, ...
+  REM ec for ECDSA P-384, the default, or rsa
+  IF "%1"=="-keyalg" (
+    SHIFT
+    SET KEY_ALG=%~2
+    SHIFT
+    GOTO loop
+  )
+  REM 3072, 4096, ... only for -keyalg rsa
   IF "%1"=="-keysize" (
     SHIFT
     SET KEY_SIZE=%2
@@ -73,12 +83,13 @@ IF NOT "%1"=="" (
   REM Validity of Root CA certificate in days
   IF "%1"=="-validityduration" (
     SHIFT
-    SET VALIDITY_DURATION=%2
+    SET VALIDITY_DURATION=%~2
     SHIFT
     GOTO loop
   )
   ECHO An invalid parameter was received: %1
   ECHO Allowed parameters:
+  ECHO   -keyalg
   ECHO   -keysize
   ECHO   -keystorepass
   ECHO   -certdname
@@ -86,6 +97,9 @@ IF NOT "%1"=="" (
   ECHO   -validityduration
   EXIT /b
 )
+
+CALL ./utils_key_algorithm.cmd
+IF ERRORLEVEL 1 EXIT /b 1
 
 IF %VALIDITY_DURATION% LSS 1 (
   ECHO Minimum validity of Root CA is 1 day
@@ -113,16 +127,22 @@ mkdir %CA_DIR%\certs %CA_DIR%\crl %CA_DIR%\newcerts %CA_DIR%\private
 TYPE nul > %CA_DIR%\index.txt
 ECHO 1000 > %CA_DIR%\serial
 
-openssl genrsa -aes256 -passout pass:!KEYSTORE_PASS! -out %CA_DIR%\private\ca.key.pem %KEY_SIZE%
+IF "%KEY_ALG%"=="ec" (
+  openssl genpkey -paramfile "%EC_PARAM_FILE%" -aes256 -pass pass:!KEYSTORE_PASS! -out %CA_DIR%\private\ca.key.pem
+) ELSE (
+  openssl genrsa -aes256 -passout pass:!KEYSTORE_PASS! -out %CA_DIR%\private\ca.key.pem %KEY_SIZE%
+)
 
 CALL ./utils_san.cmd "%CA_SERVER_NAME%"
 
 openssl req -config openssl.cnf ^
       -key %CA_DIR%\private\ca.key.pem ^
-      -new -x509 -days %VALIDITY_DURATION% -sha256 -extensions v3_ca ^
+      -new -x509 -days %VALIDITY_DURATION% -sha384 -extensions v3_ca ^
       -out %CA_DIR%\certs\ca.cert.pem ^
       -subj "%CA_DNAME%" ^
       -passin pass:!KEYSTORE_PASS!
+
+IF DEFINED EC_PARAM_FILE IF EXIST "%EC_PARAM_FILE%" del "%EC_PARAM_FILE%"
 	  
 endlocal
 	  

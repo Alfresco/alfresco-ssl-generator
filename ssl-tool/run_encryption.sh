@@ -24,6 +24,10 @@ ALFRESCO_FORMAT=current
 KEYSTORE_PASS=$PASSWORD_PLACEHOLDER
 KEY_PASS=$PASSWORD_PLACEHOLDER
 
+# Metadata encryption key algorithm: AES (AES-256) or DESede.
+# When empty: AES for "current" format, DESede for "classic" format
+ENC_KEY_ALGORITHM=
+
 function readKeystorePassword {
   PASSWORD=$KEYSTORE_PASS
   askForPasswordIfNeeded "Encryption Keystore"
@@ -49,12 +53,8 @@ function generate {
     ENC_STORE_TYPE=JCEKS
   fi
 
-  # Key algorithm: AES (default for "current"), DESede (default for "classic")
-  if [ "$ALFRESCO_FORMAT" == "current" ]; then
-    ENC_KEY_ALG="-keyalg AES -keysize 256"
-  else
-    ENC_KEY_ALG="-keyalg DESede"
-  fi
+  # Key algorithm: AES-256 for "current", DESede for "classic", unless -enckeyalg is given
+  resolveEncryptionKeyAlgorithm $ALFRESCO_FORMAT
 
   DESTINATION_DIR=$KEYSTORES_DIR/$SUBFOLDER_NAME
   if [ ! -d $DESTINATION_DIR ]; then
@@ -62,10 +62,18 @@ function generate {
   fi
 
   readKeystorePassword
-  readKeyPassword
+  # The "current" metadata keystore is PKCS12, where keytool uses the store password for the key too
+  if [ "$ALFRESCO_FORMAT" == "current" ]; then
+    if [ "$KEY_PASS" != "$PASSWORD_PLACEHOLDER" ] && [ "$KEY_PASS" != "$KEYSTORE_PASS" ]; then
+      echo "Warning: -encmetadatapass is ignored for the \"current\" format. The metadata key uses the -encstorepass password."
+    fi
+    KEY_PASS=$KEYSTORE_PASS
+  else
+    readKeyPassword
+  fi
 
   # Generate Encryption Secret Key
-  keytool -genseckey -alias metadata -keypass $KEY_PASS -storepass $KEYSTORE_PASS -keystore ${DESTINATION_DIR}/$SERVICE_NAME.keystore \
+  keytool -genseckey -alias metadata -keypass "$KEY_PASS" -storepass "$KEYSTORE_PASS" -keystore ${DESTINATION_DIR}/$SERVICE_NAME.keystore \
   -storetype $ENC_STORE_TYPE $ENC_KEY_ALG
 
   if [ "$ALFRESCO_FORMAT" != "current" ]; then
@@ -73,7 +81,7 @@ function generate {
     echo "aliases=metadata" >> ${DESTINATION_DIR}/$SERVICE_NAME-keystore-passwords.properties
     echo "keystore.password=$KEYSTORE_PASS" >> ${DESTINATION_DIR}/$SERVICE_NAME-keystore-passwords.properties
     echo "metadata.keyData=" >> ${DESTINATION_DIR}/$SERVICE_NAME-keystore-passwords.properties
-    echo "metadata.algorithm=DESede" >> ${DESTINATION_DIR}/$SERVICE_NAME-keystore-passwords.properties
+    echo "metadata.algorithm=$ENC_KEY_ALGORITHM" >> ${DESTINATION_DIR}/$SERVICE_NAME-keystore-passwords.properties
     echo "metadata.password=$KEY_PASS" >> ${DESTINATION_DIR}/$SERVICE_NAME-keystore-passwords.properties
   fi
 }
@@ -103,6 +111,11 @@ do
             KEY_PASS=$2
             shift
         ;;
+        # Metadata encryption key algorithm: AES (default for "current") or DESede (default for "classic")
+        -enckeyalg)
+            ENC_KEY_ALGORITHM="$2"
+            shift
+        ;;
         # Alfresco Format: "classic" / "current" is supported only from 7.0
         -alfrescoformat)
             ALFRESCO_FORMAT="$2"
@@ -115,6 +128,7 @@ do
             echo "  -servicename"
             echo "  -encstorepass"
             echo "  -encmetadatapass"
+            echo "  -enckeyalg"
             echo "  -alfrescoformat"
             exit 1
         ;;

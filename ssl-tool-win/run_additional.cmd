@@ -40,11 +40,16 @@ REM Distinguished name of the CA
 SET SERVICE_CERT_DNAME=/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Service
 REM Service server name, to be used as Alternative Name in the certificates
 SET SERVICE_SERVER_NAME=localhost
+REM Validity of the certificate in days
+SET VALIDITY_DURATION=730
 
 REM Root CA Password
 SET ROOT_CA_PASS=
-REM RSA key length (2048, 4096)
-SET KEY_SIZE=2048
+REM Key algorithm for new keys: ec for ECDSA P-384, or rsa.
+REM When not set: ec, or rsa when KEY_SIZE is set
+SET KEY_ALG=
+REM RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+SET KEY_SIZE=
 REM Keystore format (PKCS12, JKS, JCEKS)
 SET KEYSTORE_TYPE=JCEKS
 REM Default password for keystore and private key
@@ -99,7 +104,14 @@ IF NOT "%1"=="" (
     SHIFT
     GOTO loop
   )
-  REM 2048, 4096, ...
+  REM ec for ECDSA P-384, the default, or rsa
+  IF "%1"=="-keyalg" (
+    SHIFT
+    SET KEY_ALG=%~2
+    SHIFT
+    GOTO loop
+  )
+  REM 3072, 4096, ... (RSA only)
   IF "%1"=="-keysize" (
     SHIFT
     SET KEY_SIZE=%2
@@ -147,6 +159,13 @@ IF NOT "%1"=="" (
     SHIFT
     GOTO loop
   )
+  REM Validity of the certificate in days
+  IF "%1"=="-validityduration" (
+    SHIFT
+    SET VALIDITY_DURATION=%~2
+    SHIFT
+    GOTO loop
+  )
   REM DNS name for Service
   IF "%1"=="-servername" (
     SHIFT
@@ -169,6 +188,7 @@ IF NOT "%1"=="" (
   ECHO   -alias
   ECHO   -role
   ECHO   -rootcapass
+  ECHO   -keyalg
   ECHO   -keysize
   ECHO   -keystoretype
   ECHO   -keystorepass
@@ -176,6 +196,7 @@ IF NOT "%1"=="" (
   ECHO   -truststoretype
   ECHO   -truststorepass
   ECHO   -certdname
+  ECHO   -validityduration
   ECHO   -servername
   ECHO   -alfrescoformat
 
@@ -183,6 +204,19 @@ IF NOT "%1"=="" (
 )
 
 ECHO ---Run Additional Script Execution for %SERVICE_NAME%---
+
+CALL ./utils_key_algorithm.cmd
+IF ERRORLEVEL 1 EXIT /b 1
+
+ECHO %VALIDITY_DURATION%| findstr /R "^[1-9][0-9]*$" >nul
+IF ERRORLEVEL 1 (
+  ECHO Validity of the certificate must be at least 1 day
+  EXIT /b 1
+)
+REM SET /A uses 32-bit integers: more than 24855 days in seconds does not fit
+ECHO %VALIDITY_DURATION%| findstr /R "^[0-9][0-9][0-9][0-9][0-9][0-9]" >nul
+IF NOT ERRORLEVEL 1 GOTO :validityTooLong
+IF %VALIDITY_DURATION% GTR 24855 GOTO :validityTooLong
 
 IF "%ROOT_CA_PASS%" == "" (
   ECHO Root CA password [parameter: rootcapass] is mandatory
@@ -241,10 +275,17 @@ IF NOT "%ROLE%" == "client" (
 SET FILE_NAME=%SERVICE_NAME%%FILE_SUFFIX%
 
 REM Generate key and CSR
-openssl req -newkey rsa:%KEY_SIZE% -nodes -out %CERTIFICATES_DIR%\%FILE_NAME%.csr -keyout %CERTIFICATES_DIR%\%FILE_NAME%.key -subj "%SERVICE_CERT_DNAME%"
+openssl req %NEW_KEY_ARGS% -nodes -out %CERTIFICATES_DIR%\%FILE_NAME%.csr -keyout %CERTIFICATES_DIR%\%FILE_NAME%.key -subj "%SERVICE_CERT_DNAME%"
 
 REM Sign CSR with CA
-openssl ca -config openssl.cnf -extensions %EXTENSION% -passin pass:%ROOT_CA_PASS% -batch -notext ^
+SET /A VALIDITY_SECONDS=%VALIDITY_DURATION%*86400
+openssl x509 -noout -in %CA_DIR%\certs\ca.cert.pem >nul 2>&1
+IF ERRORLEVEL 1 (
+  ECHO Warning: cannot read the CA certificate %CA_DIR%\certs\ca.cert.pem, so its expiry date is not checked.
+) ELSE (
+  openssl x509 -checkend %VALIDITY_SECONDS% -noout -in %CA_DIR%\certs\ca.cert.pem >nul || ECHO Warning: the certificate is valid for %VALIDITY_DURATION% days, but the CA certificate expires earlier.
+)
+openssl ca -config openssl.cnf -extensions %EXTENSION%%EXT_SUFFIX% -days %VALIDITY_DURATION% -passin pass:%ROOT_CA_PASS% -batch -notext ^
 -in %CERTIFICATES_DIR%\%FILE_NAME%.csr -out %CERTIFICATES_DIR%\%FILE_NAME%.cer
 
 REM Export keystore with key and certificate
@@ -287,6 +328,8 @@ IF "%ALFRESCO_FORMAT%" == "current" (
   )
 )
 
+IF DEFINED EC_PARAM_FILE IF EXIST "%EC_PARAM_FILE%" del "%EC_PARAM_FILE%"
+
 REM End of processing
 GOTO :eof
 
@@ -303,3 +346,7 @@ CALL ./utils_password_prompt.cmd "[service name] %SERVICE_NAME%, [role] %ROLE%, 
 IF ERRORLEVEL 1 ( EXIT /b 1 )
 SET TRUSTSTORE_PASS=!PASSWORD!
 GOTO :eof
+
+:validityTooLong
+ECHO Validity of the certificate must be at most 24855 days, received: %VALIDITY_DURATION%
+EXIT /b 1

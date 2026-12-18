@@ -29,11 +29,16 @@ ROLE="both"
 SERVICE_CERT_DNAME="/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Service"
 # Service server name, to be used as Alternative Name in the certificates
 SERVICE_SERVER_NAME=localhost
+# Validity of the certificate in days
+VALIDITY_DURATION=730
 
 # Root CA Password
 ROOT_CA_PASS=
-# RSA key length (2048, 4096)
-KEY_SIZE=2048
+# Key algorithm for new keys: ec (ECDSA P-384) or rsa.
+# When empty: ec, or rsa when KEY_SIZE is set
+KEY_ALG=
+# RSA key length (3072, 4096), at least 3072, by default 3072. Used only for RSA keys
+KEY_SIZE=
 # Keystore format (PKCS12, JKS, JCEKS)
 KEYSTORE_TYPE=JCEKS
 # Default password for keystore and private key
@@ -85,6 +90,11 @@ function settingsBasedOnRole {
 function generate {
   echo "---Run Additional Script Execution for $SERVICE_NAME---"
 
+  if ! [[ "$VALIDITY_DURATION" =~ ^[0-9]+$ ]] || [ $VALIDITY_DURATION -lt 1 ]; then
+    echo "Validity of the certificate must be at least 1 day"
+    exit 1
+  fi
+
   if [ -z "$ROOT_CA_PASS" ]; then
     echo "Root CA password [parameter: rootcapass] is mandatory"
     exit 1
@@ -117,28 +127,29 @@ function generate {
   FILE_NAME=$SERVICE_NAME$FILE_SUFFIX
 
   #Generate key and CSR
-  openssl req -newkey rsa:$KEY_SIZE -nodes -out $CERTIFICATES_DIR/$FILE_NAME.csr -keyout $CERTIFICATES_DIR/$FILE_NAME.key -subj "$SERVICE_CERT_DNAME"
+  openssl req "${NEW_KEY_ARGS[@]}" -nodes -out $CERTIFICATES_DIR/$FILE_NAME.csr -keyout $CERTIFICATES_DIR/$FILE_NAME.key -subj "$SERVICE_CERT_DNAME"
 
   #Sign CSR with CA
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $EXTENSION -passin pass:$ROOT_CA_PASS -batch -notext \
+  warnIfCertificateOutlivesCa $VALIDITY_DURATION $CA_DIR/certs/ca.cert.pem
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension $EXTENSION) -days $VALIDITY_DURATION -passin "pass:$ROOT_CA_PASS" -batch -notext \
   -in $CERTIFICATES_DIR/$FILE_NAME.csr -out $CERTIFICATES_DIR/$FILE_NAME.cer
 
   #Export keystore with key and certificate
   openssl pkcs12 -export -out $CERTIFICATES_DIR/$FILE_NAME.p12 -inkey $CERTIFICATES_DIR/$FILE_NAME.key \
-  -in $CERTIFICATES_DIR/$FILE_NAME.cer -password pass:$KEYSTORE_PASS -certfile $CA_DIR/certs/ca.cert.pem
+  -in $CERTIFICATES_DIR/$FILE_NAME.cer -password "pass:$KEYSTORE_PASS" -certfile $CA_DIR/certs/ca.cert.pem
 
   #Convert keystore to desired format, set alias
   keytool -importkeystore \
   -srckeystore $CERTIFICATES_DIR/$FILE_NAME.p12 -destkeystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.keystore \
   -srcstoretype PKCS12 -deststoretype $KEYSTORE_TYPE \
-  -srcstorepass $KEYSTORE_PASS -deststorepass $KEYSTORE_PASS \
+  -srcstorepass "$KEYSTORE_PASS" -deststorepass "$KEYSTORE_PASS" \
   -srcalias 1 -destalias $ALIAS \
-  -srckeypass $KEYSTORE_PASS -destkeypass $KEYSTORE_PASS \
+  -srckeypass "$KEYSTORE_PASS" -destkeypass "$KEYSTORE_PASS" \
   -noprompt
 
   #Import CA certificate into Service keystore, for complete certificate chain
   keytool -importcert -noprompt -alias ssl.alfresco.ca -file $CA_DIR/certs/ca.cert.pem \
-  -keystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.keystore -storetype $KEYSTORE_TYPE -storepass $KEYSTORE_PASS
+  -keystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.keystore -storetype $KEYSTORE_TYPE -storepass "$KEYSTORE_PASS"
 
   # Create Keystore password file
   echo "keystore.password=$KEYSTORE_PASS" >> ${SERVICE_KEYSTORES_DIR}/$FILE_NAME-keystore-passwords.properties
@@ -148,7 +159,7 @@ function generate {
   if [ "$NO_TRUSTSTORE" = "false" ]; then
     # Include CA certificates in Service Truststore
     keytool -import -trustcacerts -noprompt -alias alfresco.ca -file $CA_DIR/certs/ca.cert.pem \
-    -keystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.truststore -storetype $TRUSTSTORE_TYPE -storepass $TRUSTSTORE_PASS
+    -keystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.truststore -storetype $TRUSTSTORE_TYPE -storepass "$TRUSTSTORE_PASS"
 
     # Create TrustStore password file
     echo "keystore.password=$TRUSTSTORE_PASS" >> ${SERVICE_KEYSTORES_DIR}/$FILE_NAME-truststore-passwords.properties
@@ -196,7 +207,12 @@ do
             ROOT_CA_PASS=$2
             shift
         ;;
-        # 2048, 4096, ...
+        # ec (ECDSA P-384, default) or rsa
+        -keyalg)
+            KEY_ALG=$2
+            shift
+        ;;
+        # 3072, 4096, ... (RSA only; without -keyalg it selects RSA)
         -keysize)
             KEY_SIZE=$2
             shift
@@ -230,6 +246,11 @@ do
             SERVICE_CERT_DNAME="$2"
             shift
         ;;
+        # Validity of the certificate in days
+        -validityduration)
+            VALIDITY_DURATION="$2"
+            shift
+        ;;
         # DNS name for Service
         -servername)
             SERVICE_SERVER_NAME="$2"
@@ -248,6 +269,7 @@ do
             echo "  -alias"
             echo "  -role"
             echo "  -rootcapass"
+            echo "  -keyalg"
             echo "  -keysize"
             echo "  -keystoretype"
             echo "  -keystorepass"
@@ -255,6 +277,7 @@ do
             echo "  -truststoretype"
             echo "  -truststorepass"
             echo "  -certdname"
+            echo "  -validityduration"
             echo "  -servername"
             echo "  -alfrescoformat"
             exit 1
@@ -263,4 +286,5 @@ do
     shift
 done
 
+checkKeyAlgorithm
 generate

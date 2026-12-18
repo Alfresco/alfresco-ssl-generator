@@ -101,6 +101,34 @@ Both Oracle JRE 11 and OpenJDK JRE 11 can be used, just follow the installation 
 >> Remember to add `keytool` program to system path.
 
 
+## Cryptographic defaults
+
+The scripts use these defaults for new keystores and truststores:
+
+| Item | Default | Option |
+|-|-|-|
+| Key of the CA and of the certificates | ECDSA P-384 | `-keyalg rsa` with `-keysize 3072` or more |
+| Signature of the certificates | SHA-384 | none |
+| Validity of the certificates | 730 days | `-certvalidityduration` (`run`), `-validityduration` (`run_additional`) |
+| Validity of the CA | 1825 days | `-cavalidityduration`, `-validityduration` |
+| Passwords of `run` | random, written to `keystores/passwords.properties` | `-keystorepass`, `-truststorepass`, `-encstorepass`, `-encmetadatapass` |
+| Metadata encryption key | AES-256 (`current` format), DESede (`classic` format) | `-enckeyalg AES`, `-enckeyalg DESede` |
+
+The reasons:
+
+* In December 2026 the NSA asked to move faster to post-quantum cryptography. Its guidance does not approve elliptic curves other than P-384 and P-521. Many experts read this as a sign that 256-bit curves and RSA 2048 are weaker than we thought. Their advice for a private PKI is ML-DSA, or P-384 or RSA 3072 until ML-DSA is ready. See [Bruce Schneier](https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html) and [Filippo Valsorda](https://words.filippo.io/nsa-advisory/).
+* Java does not support ML-DSA certificates in TLS yet, so these scripts use P-384.
+* `client/browser.p12` is encrypted with 3DES and has a SHA-1 MAC, because the macOS Keychain does not import the newer AES format of OpenSSL 3. The file only carries the browser key to the user, and its password protects it.
+* DESede (Triple DES) is deprecated. ACS 7.0 and later use AES by default. The `classic` format keeps DESede, because it is the default of older ACS versions. Alfresco reads AES keys in both formats: to use `-enckeyalg AES` with `classic`, also set `encryption.keyAlgorithm=AES` and `encryption.cipherAlgorithm=AES/CBC/PKCS5Padding` in the Repository.
+
+These scripts do not choose the TLS key exchange. The Java runtime of each Alfresco service does. Hybrid post-quantum key exchange (`X25519MLKEM768`) is on by default in Java 25.0.5 and later, and it is planned for Java 21.0.14.
+
+Use `-keyalg rsa -keysize 3072` only when a client cannot use ECDSA keys.
+
+**Existing installations**
+
+Keystores made with older versions of these scripts keep working. To move to the new defaults, create a new set of keystores and truststores, replace them in every service at the same time, and restart the services. Do not replace the metadata encryption keystore of an existing installation: the Repository needs the old key to read data that is already encrypted. Use `-enckeyalg DESede` only when you must create a new keystore that matches an old DESede setup.
+
 ## Parameters
 
 Both command line scripts and Docker Image resources can be parametrised by using external parameter values. Different options are described in the table below.
@@ -108,13 +136,15 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | Script `run` parameter name | Docker Parameter name | Description                  | Values                      |
 |-|-|-|-|
 | -alfrescoversion      | ALFRESCO_VERSION      | Type of Alfresco Version     | `enterprise` or `community` |
-| -keysize              | KEY_SIZE              | RSA key length               | `2048`, `4096`..., by default `2048`   |
+| -keyalg               | KEY_ALG               | Key algorithm for the CA and the certificates | `ec` (ECDSA P-384) or `rsa`. By default `ec`, or `rsa` when `-keysize` is set |
+| -keysize              | KEY_SIZE              | RSA key length, at least 3072. Without `-keyalg`, it selects RSA keys | `3072`, `4096`..., by default `3072`   |
 | -keystoretype         | KEYSTORE_TYPE         | Type of the keystores (containing private keys)  | `PKCS12`, `JKS`, `JCEKS` |
 | -truststoretype       | TRUSTSTORE_TYPE       | Type of the truststores (containing public keys) | `JKS`, `JCEKS`           |
-| -keystorepass         | KEYSTORE_PASS         | Password for the keystores   | Any string                  |
-| -truststorepass       | TRUSTSTORE_PASS       | Password for the truststores | Any string                  |
-| -encstorepass         | ENC_STORE_PASS        | Password for the *encryption* keystore | Any string        |
-| -encmetadatapass      | ENC_METADATA_PASS     | Password for the *encryption* metadata | Any string        |
+| -keystorepass         | KEYSTORE_PASS         | Password for the keystores   | Any string, random when not set |
+| -truststorepass       | TRUSTSTORE_PASS       | Password for the truststores | Any string, random when not set |
+| -encstorepass         | ENC_STORE_PASS        | Password for the *encryption* keystore | Any string, random when not set |
+| -encmetadatapass      | ENC_METADATA_PASS     | Password for the *encryption* metadata. Ignored for the `current` format, where the key uses the `-encstorepass` password | Any string, random when not set |
+| -enckeyalg            | ENC_KEY_ALGORITHM     | Algorithm of the metadata *encryption* key | `AES` (AES-256) or `DESede`. By default `AES` for `current` and `DESede` for `classic` |
 | -cacertdname          | CA_CERT_DNAME         | Distinguished Name of the CA certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco CA" |
 | -repocertdname        | REPO_CERT_DNAME       | Distinguished Name of the Repository certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco Repository" |
 | -solrcertdname        | SOLR_CERT_DNAME       | Distinguished Name of the SOLR certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco Repository Client" |
@@ -123,22 +153,27 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -alfrescoservername   | ALFRESCO_SERVER_NAME  | DNS Name for Alfresco Server | Any string, `localhost` by default        |
 | -solrservername       | SOLR_SERVER_NAME      | DNS Name for SOLR Server     | Any string, `localhost` by default        |
 | -alfrescoformat       | ALFRESCO_FORMAT       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
-| -cavalidityduration   | CA_VALIDITY_DURATION  | Validity duration of the Root CA in days | Positive integer, `7300` by default |
+| -cavalidityduration   | CA_VALIDITY_DURATION  | Validity duration of the Root CA in days | Positive integer, `1825` by default |
+| -certvalidityduration | CERT_VALIDITY_DURATION | Validity duration of the certificates in days | Positive integer, `730` by default |
+
+`run.sh` has no default passwords. When a password parameter is not set, `run.sh` generates a random password and writes it to `keystores/passwords.properties`, a file readable only by its owner. Keep this file in a safe place, because the Alfresco services need these passwords.
 
 | Script `run_ca` parameter name | Description                  | Values                      |
 |-|-|-|
-| -keysize              | RSA key length               | `2048`, `4096`...   |
+| -keyalg               | Key algorithm                | `ec` (ECDSA P-384) or `rsa`. By default `ec`, or `rsa` when `-keysize` is set |
+| -keysize              | RSA key length, at least 3072. Without `-keyalg`, it selects RSA keys | `3072`, `4096`..., by default `3072`   |
 | -keystorepass         | Password for the keystores   | Any string between 6 to 1023 characters, if not provided a prompt will be displayed                  |
 | -certdname            | Distinguished Name of the CA certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Alfresco CA" |
 | -servername           | DNS Name for CA Server       | Any string, `localhost` by default        |
-| -validityduration     | Validity duration of the Root CA in days | Positive integer, `365` by default |
+| -validityduration     | Validity duration of the Root CA in days | Positive integer, `1825` by default |
 
 | Script `run_encryption` parameter name | Description                  | Values                      |
 |-|-|-|
 | -servicename          | Service name, will be used for keystore file name and key alias | Any string, by default `encryption`        |
 | -subfoldername        | Name of a subfolder where the *encryption* keystore will be placed | Any string, by default the same as value of `servicename` parameter        |
 | -encstorepass         | Password for the *encryption* keystore | Any string between 6 to 1023 characters, if not provided a prompt will be displayed        |
-| -encmetadatapass      | Password for the *encryption* metadata | Any string between 6 to 1023 characters, if not provided a prompt will be displayed        |
+| -encmetadatapass      | Password for the *encryption* metadata. Ignored for the `current` format, where the key uses the `-encstorepass` password | Any string between 6 to 1023 characters, if not provided a prompt will be displayed (`classic` format only) |
+| -enckeyalg            | Algorithm of the metadata *encryption* key | `AES` (AES-256) or `DESede`. By default `AES` for `current` and `DESede` for `classic` |
 | -alfrescoformat       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
 
 | Script `run_additional` parameter name | Description                  | Values                      |
@@ -148,7 +183,8 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -alias                | Key alias                    | Any string, by default the same as value of `servicename` parameter        |
 | -role                 | Role to be fulfilled by the keystore key, different roles correspond to dedicated settings in openssl.cnf file | `client`, `server`, `both`, by default `both`        |
 | -rootcapass           | Password set for Root CA, is required for signing the additional keystores | Any string. Lack of this parameter will result with an exception.       |
-| -keysize              | RSA key length               | `2048`, `4096`..., by default `2048`   |
+| -keyalg               | Key algorithm                | `ec` (ECDSA P-384) or `rsa`. By default `ec`, or `rsa` when `-keysize` is set |
+| -keysize              | RSA key length, at least 3072. Without `-keyalg`, it selects RSA keys | `3072`, `4096`..., by default `3072`   |
 | -keystoretype         | Type of the keystores (containing private keys)  | `PKCS12`, `JKS`, `JCEKS`, by default `JCEKS` |
 | -keystorepass         | Password for the keystores   | Any string between 6 to 1023 characters, if not provided a prompt will be displayed                  |
 | -notruststore         | Flag for blocking truststore generation | N/A, providing the flag turns off truststore generation           |
@@ -156,7 +192,10 @@ Both command line scripts and Docker Image resources can be parametrised by usin
 | -truststorepass       | Password for the truststores | Any string between 6 to 1023 characters, if not provided a prompt will be displayed                  |
 | -certdname            | Distinguished Name of the CA certificate, starting with slash and quoted | "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Custom Service" |
 | -servername           | DNS Name for CA Server       | Any string, `localhost` by default        |
+| -validityduration     | Validity duration of the certificate in days | Positive integer, `730` by default |
 | -alfrescoformat       | Default format for certificates, truststores and keystores | `classic` or `current` (only supported from ACS 7.0) |
+
+Certificates signed by `run.sh` are valid for 730 days by default (`-certvalidityduration`). A certificate cannot be trusted after its CA certificate expires, so `run_additional` prints a warning when the certificate would outlive the CA. Plan a rotation before the certificates expire: create new keystores and truststores, then restart the services.
 
 When using Alfresco on an internal network, each server should have a different name. This names can be configured on the parameters named as `*servername`. In order to avoid browser complains about certificates, it's recommended to include the name of the server as `Alternative Name` in the certificate. This should be at least required for SOLR Web Console, as this application is only available in `https` when using this configuration. If you are working under a Web Proxy, use the name of this proxy for the `*servername` parameters.
 Scripts have been updated to handle multiple Service Alternative Names. To provide multiple of them seperate them with `,`, example: `-servername localhost,additionalSAN`. For Windows variant the value needs to be enclosed in double quotes.
@@ -168,12 +207,12 @@ It is recommended to use the latest versions of these programs when possible.
 
 The scripts parameters can be set through command line.
 
-For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 2048 bits for Alfresco Enterprise.
+For instance, the following command will produce `keystores` folder in a host folder named `keystores` using ECDSA P-384 keys (the default) for Alfresco Enterprise. Add `-keyalg rsa -keysize 3072` when a client needs RSA keys.
 
 ```bash
 $ cd ssl-tool
 
-$ ./run.sh -keysize 2048 -alfrescoversion enterprise -alfrescoformat classic
+$ ./run.sh -alfrescoversion enterprise -alfrescoformat classic
 
 $ tree keystores/
 keystores/
@@ -205,14 +244,14 @@ $ ./run.sh -cacertdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco/OU=Unknown/CN=Linux
 -browsercertdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco/OU=Unknown/CN=Browser"
 ```
 
-Note that when `keystores` folder is not empty, the program exists without producing any keystore or truststore.
+Note that when `keystores` folder is not empty, the program exits without producing any keystore or truststore.
 
 When using `current` Alfresco format (default option), instead of `classic`, following output is generated.
 
 ```bash
 $ cd ssl-tool
 
-$ ./run.sh -keysize 2048 -alfrescoversion enterprise
+$ ./run.sh -alfrescoversion enterprise
 
 $ tree keystores/
 keystores/
@@ -254,12 +293,12 @@ It is recommended to use the latest versions of these programs when possible.
 
 The parameters described above, can be used from command line.
 
-For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 2048 bits for Alfresco Community.
+For instance, the following command will produce `keystores` folder in a host folder named `keystores` using ECDSA P-384 keys, the default, for Alfresco Community.
 
 ```bash
 C:\> cd ssl-tool-win
 
-C:\> run.cmd -keysize 2048 -alfrescoversion community -alfrescoformat classic
+C:\> run.cmd -alfrescoversion community -alfrescoformat classic
 
 C:\> tree /F keystores
 ├───alfresco
@@ -289,14 +328,14 @@ C:\> run.cmd -cacertdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco/OU=Unknown/CN=Win
 -browsercertdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco/OU=Unknown/CN=Browser"
 ```
 
-Note that when `keystores` folder is not empty, the program exists without producing any keystore or truststore.
+Note that when `keystores` folder is not empty, the program exits without producing any keystore or truststore.
 
 When using `current` Alfresco format (default option), instead of `classic`, following output is generated.
 
 ```bash
 C:\> cd ssl-tool-win
 
-C:\> run.cmd -keysize 2048 -alfrescoversion community
+C:\> run.cmd -alfrescoversion community
 
 C:\> tree /F keystores
 ├───alfresco
@@ -396,27 +435,31 @@ keystores
 
 Docker Container can be started using some of the parameters defined above.
 
-For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 2048 bits for Alfresco Enterprise.
+For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA keys of 3072 bits for Alfresco Enterprise.
 
 ```bash
-$ docker run -v $PWD/keystores:/keystores -e KEY_SIZE=2048 -e ALFRESCO_VERSION=enterprise alfresco/alfresco-base-ssl
+$ mkdir keystores
+$ docker run -v $PWD/keystores:/keystores -e KEY_ALG=rsa -e KEY_SIZE=3072 -e ALFRESCO_VERSION=enterprise alfresco/alfresco-base-ssl
 ```
 
-Note that when `keystores` folder is not empty, the program exists without producing any keystore or truststore.
+The host folder can be mounted on `/keystores` or on `/tmp/keystores`. When that folder is not empty, the container exits without producing any keystore or truststore.
+
+The container runs as `root`. After the generation, the files in each mounted folder get the owner and group of that folder, so the host user can read `passwords.properties`. Create the host folder before `docker run`. On Linux, Docker creates a missing folder as `root`, and then only `root` can read `passwords.properties`. When the owner cannot be changed (for example on NFS with `root_squash`), the container prints a warning and still succeeds.
 
 
 ### Docker Compose
 
 This Docker Image can be used as a Docker Compose service, accepting the same parameters for environment variables described before.
 
-For instance, the following command will produce `keystores` folder in a host folder named `keystores` using RSA key length of 2048 bits for Alfresco Enterprise.
+For instance, the following service will produce `keystores` folder in a host folder named `keystores` using RSA keys of 3072 bits for Alfresco Enterprise.
 
 ```
 ssl:
     image: alfresco/ssl-base
     environment:
         ALFRESCO_VERSION: enterprise
-        KEY_SIZE: 2048
+        KEY_ALG: rsa
+        KEY_SIZE: 3072
     volumes:
         - ./keystores:/keystores
 ```

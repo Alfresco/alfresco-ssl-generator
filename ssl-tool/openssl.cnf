@@ -21,16 +21,15 @@ crl               = $dir/crl/ca.crl.pem
 crl_extensions    = crl_ext
 default_crl_days  = 30
 
-# SHA-1 is deprecated, so use SHA-2 instead.
-default_md        = sha256
+# SHA-384 matches the security level of P-384 and RSA 3072 keys.
+default_md        = sha384
 
 name_opt          = ca_default
 cert_opt          = ca_default
-default_days      = 375
+# Default validity of the certificates signed by the CA, in days
+default_days      = 730
 preserve          = no
 policy            = policy_strict
-
-default_days = 3650
 
 [ policy_strict ]
 # The root CA should only sign intermediate certificates that match.
@@ -44,12 +43,12 @@ emailAddress            = optional
 
 [ req ]
 # Options for the `req` tool (`man req`).
-default_bits        = 2048
+default_bits        = 3072
 distinguished_name  = req_distinguished_name
 string_mask         = utf8only
 
-# SHA-1 is deprecated, so use SHA-2 instead.
-default_md          = sha256
+# SHA-384 matches the security level of P-384 and RSA 3072 keys.
+default_md          = sha384
 
 # Extension to add when the -x509 option is used.
 x509_extensions     = v3_ca
@@ -108,6 +107,37 @@ nsComment = "OpenSSL Generated Client Certificate"
 subjectKeyIdentifier = hash
 authorityKeyIdentifier = keyid,issuer:always
 keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = clientAuth
+
+# Variants of the three sections above for ECDSA keys.
+# ECDSA keys sign only, so keyEncipherment is not set.
+[ clientServer_cert_ec ]
+basicConstraints = CA:FALSE
+nsCertType = server, client
+nsComment = "OpenSSL Generated Client/Server Certificate"
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer:always
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth, clientAuth
+subjectAltName = @alt_names
+
+[ server_cert_ec ]
+basicConstraints = CA:FALSE
+nsCertType = server
+nsComment = "OpenSSL Generated Server Certificate"
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer:always
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+
+[ client_cert_ec ]
+basicConstraints = CA:FALSE
+nsCertType = client
+nsComment = "OpenSSL Generated Client Certificate"
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer:always
+keyUsage = critical, digitalSignature
 extendedKeyUsage = clientAuth
 
 [ crl_ext ]

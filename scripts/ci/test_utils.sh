@@ -110,3 +110,83 @@ function validateSubjectAlternativeNamesNotFound {
     checkSingleSANDoesntExist "$content" $5
   fi
 }
+
+# The first certificate of entry $3 (the key owner) must use key type $4 and signature algorithm $5
+function validateKeyAndSignature {
+  content=$(keytool -list -v -keystore $1 -storepass $2 -alias $3 | sed '/^Certificate\[2\]:/,$d')
+
+  if ! grep -qF "Subject Public Key Algorithm: $4" <<< "$content"; then
+    echo "Expected key type $4 for alias $3, found:"
+    grep "Subject Public Key Algorithm:" <<< "$content" || true
+    exit 1
+  fi
+
+  if ! grep -qF "Signature algorithm name: $5" <<< "$content"; then
+    echo "Expected signature algorithm $5 for alias $3, found:"
+    grep "Signature algorithm name:" <<< "$content" || true
+    exit 1
+  fi
+}
+
+# Certificate file $1 must expire in $2 days (one day of tolerance)
+function validateValidityDays {
+  if ! openssl x509 -checkend $(( ($2 - 1) * 86400 )) -noout -in $1 > /dev/null; then
+    echo "Certificate $1 expires before $2 days"
+    exit 1
+  fi
+  if openssl x509 -checkend $(( ($2 + 1) * 86400 )) -noout -in $1 > /dev/null; then
+    echo "Certificate $1 is valid for more than $2 days"
+    exit 1
+  fi
+}
+
+# Properties file $1 must contain the line $2
+function validatePropertyLine {
+  if ! grep -qxF "$2" $1; then
+    echo "Expected line $2 in $1"
+    exit 1
+  fi
+}
+
+# Private key file $1 (encrypted with optional password $2) must be ECDSA P-384 with a named curve,
+# not explicit curve parameters
+function validateNamedCurve {
+  if ! openssl pkey -in $1 -passin pass:${2:-} -noout -text | grep -qF "ASN1 OID: secp384r1"; then
+    echo "Expected a P-384 key with a named curve in $1"
+    exit 1
+  fi
+}
+
+# Generated passwords file $1 must be readable and writable by its owner only
+function validateOwnerOnly {
+  if [ -n "$(find $1 -perm -010 -o -perm -020 -o -perm -040 -o -perm -001 -o -perm -002 -o -perm -004)" ]; then
+    echo "$1 must be readable by its owner only"
+    exit 1
+  fi
+}
+
+# The command after the description and the message must fail, and print the message
+function expectFailureWithMessage {
+  description=$1
+  message=$2
+  shift 2
+  if output=$("$@" 2>&1); then
+    echo "Expected failure: $description"
+    exit 1
+  fi
+  if ! grep -qF "$message" <<< "$output"; then
+    echo "Expected message \"$message\" for: $description, found:"
+    echo "$output"
+    exit 1
+  fi
+}
+
+# The command after the description must fail
+function expectFailure {
+  description=$1
+  shift
+  if "$@" > /dev/null 2>&1; then
+    echo "Expected failure: $description"
+    exit 1
+  fi
+}

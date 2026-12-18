@@ -73,7 +73,7 @@ function generate {
   fi
 
   # Generate Encryption Secret Key
-  keytool -genseckey -alias metadata -keypass $KEY_PASS -storepass $KEYSTORE_PASS -keystore ${DESTINATION_DIR}/$SERVICE_NAME.keystore \
+  keytool -genseckey -alias metadata -keypass "$KEY_PASS" -storepass "$KEYSTORE_PASS" -keystore ${DESTINATION_DIR}/$SERVICE_NAME.keystore \
   -storetype $ENC_STORE_TYPE $ENC_KEY_ALG
 
   if [ "$ALFRESCO_FORMAT" != "current" ]; then

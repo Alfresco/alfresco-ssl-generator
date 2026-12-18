@@ -1,4 +1,6 @@
 @ECHO OFF
+REM Keep the passwords and other variables of this script out of the calling cmd session
+SETLOCAL
 
 REM This script generates certificates for Repository and SOLR TLS/SSL Mutual Auth Communication:
 REM

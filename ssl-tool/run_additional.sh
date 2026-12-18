@@ -127,29 +127,29 @@ function generate {
   FILE_NAME=$SERVICE_NAME$FILE_SUFFIX
 
   #Generate key and CSR
-  openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/$FILE_NAME.csr -keyout $CERTIFICATES_DIR/$FILE_NAME.key -subj "$SERVICE_CERT_DNAME"
+  openssl req "${NEW_KEY_ARGS[@]}" -nodes -out $CERTIFICATES_DIR/$FILE_NAME.csr -keyout $CERTIFICATES_DIR/$FILE_NAME.key -subj "$SERVICE_CERT_DNAME"
 
   #Sign CSR with CA
   warnIfCertificateOutlivesCa $VALIDITY_DURATION $CA_DIR/certs/ca.cert.pem
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension $EXTENSION) -days $VALIDITY_DURATION -passin pass:$ROOT_CA_PASS -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension $EXTENSION) -days $VALIDITY_DURATION -passin "pass:$ROOT_CA_PASS" -batch -notext \
   -in $CERTIFICATES_DIR/$FILE_NAME.csr -out $CERTIFICATES_DIR/$FILE_NAME.cer
 
   #Export keystore with key and certificate
   openssl pkcs12 -export -out $CERTIFICATES_DIR/$FILE_NAME.p12 -inkey $CERTIFICATES_DIR/$FILE_NAME.key \
-  -in $CERTIFICATES_DIR/$FILE_NAME.cer -password pass:$KEYSTORE_PASS -certfile $CA_DIR/certs/ca.cert.pem
+  -in $CERTIFICATES_DIR/$FILE_NAME.cer -password "pass:$KEYSTORE_PASS" -certfile $CA_DIR/certs/ca.cert.pem
 
   #Convert keystore to desired format, set alias
   keytool -importkeystore \
   -srckeystore $CERTIFICATES_DIR/$FILE_NAME.p12 -destkeystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.keystore \
   -srcstoretype PKCS12 -deststoretype $KEYSTORE_TYPE \
-  -srcstorepass $KEYSTORE_PASS -deststorepass $KEYSTORE_PASS \
+  -srcstorepass "$KEYSTORE_PASS" -deststorepass "$KEYSTORE_PASS" \
   -srcalias 1 -destalias $ALIAS \
-  -srckeypass $KEYSTORE_PASS -destkeypass $KEYSTORE_PASS \
+  -srckeypass "$KEYSTORE_PASS" -destkeypass "$KEYSTORE_PASS" \
   -noprompt
 
   #Import CA certificate into Service keystore, for complete certificate chain
   keytool -importcert -noprompt -alias ssl.alfresco.ca -file $CA_DIR/certs/ca.cert.pem \
-  -keystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.keystore -storetype $KEYSTORE_TYPE -storepass $KEYSTORE_PASS
+  -keystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.keystore -storetype $KEYSTORE_TYPE -storepass "$KEYSTORE_PASS"
 
   # Create Keystore password file
   echo "keystore.password=$KEYSTORE_PASS" >> ${SERVICE_KEYSTORES_DIR}/$FILE_NAME-keystore-passwords.properties
@@ -159,7 +159,7 @@ function generate {
   if [ "$NO_TRUSTSTORE" = "false" ]; then
     # Include CA certificates in Service Truststore
     keytool -import -trustcacerts -noprompt -alias alfresco.ca -file $CA_DIR/certs/ca.cert.pem \
-    -keystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.truststore -storetype $TRUSTSTORE_TYPE -storepass $TRUSTSTORE_PASS
+    -keystore ${SERVICE_KEYSTORES_DIR}/$FILE_NAME.truststore -storetype $TRUSTSTORE_TYPE -storepass "$TRUSTSTORE_PASS"
 
     # Create TrustStore password file
     echo "keystore.password=$TRUSTSTORE_PASS" >> ${SERVICE_KEYSTORES_DIR}/$FILE_NAME-truststore-passwords.properties

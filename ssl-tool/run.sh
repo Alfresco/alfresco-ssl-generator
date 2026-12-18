@@ -202,7 +202,7 @@ function generate {
   touch ca/index.txt
   echo 1000 > ca/serial
 
-  generateCaKey ca/private/ca.key.pem $KEYSTORE_PASS
+  generateCaKey ca/private/ca.key.pem "$KEYSTORE_PASS"
   chmod 400 ca/private/ca.key.pem
 
   subjectAlternativeNames $CA_SERVER_NAME
@@ -212,42 +212,42 @@ function generate {
         -new -x509 -days $CA_VALIDITY_DURATION -sha384 -extensions v3_ca \
         -out ca/certs/ca.cert.pem \
         -subj "$CA_DNAME" \
-        -passin pass:$KEYSTORE_PASS
+        -passin "pass:$KEYSTORE_PASS"
   chmod 444 ca/certs/ca.cert.pem
   warnIfCertificateOutlivesCa $CERT_VALIDITY_DURATION ca/certs/ca.cert.pem
 
   # Generate Server Certificate for Alfresco (issued by just generated CA)
   subjectAlternativeNames $ALFRESCO_SERVER_NAME
 
-  openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/repository.csr -keyout $CERTIFICATES_DIR/repository.key -subj "$REPO_CERT_DNAME"
+  openssl req "${NEW_KEY_ARGS[@]}" -nodes -out $CERTIFICATES_DIR/repository.csr -keyout $CERTIFICATES_DIR/repository.key -subj "$REPO_CERT_DNAME"
 
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension clientServer_cert) -passin pass:$KEYSTORE_PASS -days $CERT_VALIDITY_DURATION -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension clientServer_cert) -passin "pass:$KEYSTORE_PASS" -days $CERT_VALIDITY_DURATION -batch -notext \
   -in $CERTIFICATES_DIR/repository.csr -out $CERTIFICATES_DIR/repository.cer
 
   openssl pkcs12 -export -out $CERTIFICATES_DIR/repository.p12 -inkey $CERTIFICATES_DIR/repository.key \
-  -in $CERTIFICATES_DIR/repository.cer -password pass:$KEYSTORE_PASS -certfile ca/certs/ca.cert.pem
+  -in $CERTIFICATES_DIR/repository.cer -password "pass:$KEYSTORE_PASS" -certfile ca/certs/ca.cert.pem
 
   # Server Certificate for SOLR (issued by just generated CA)
   subjectAlternativeNames $SOLR_SERVER_NAME
 
-  openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/solr.csr -keyout $CERTIFICATES_DIR/solr.key -subj "$SOLR_CLIENT_CERT_DNAME"
+  openssl req "${NEW_KEY_ARGS[@]}" -nodes -out $CERTIFICATES_DIR/solr.csr -keyout $CERTIFICATES_DIR/solr.key -subj "$SOLR_CLIENT_CERT_DNAME"
 
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension clientServer_cert) -passin pass:$KEYSTORE_PASS -days $CERT_VALIDITY_DURATION -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension clientServer_cert) -passin "pass:$KEYSTORE_PASS" -days $CERT_VALIDITY_DURATION -batch -notext \
   -in $CERTIFICATES_DIR/solr.csr -out $CERTIFICATES_DIR/solr.cer
 
   openssl pkcs12 -export -out $CERTIFICATES_DIR/solr.p12 -inkey $CERTIFICATES_DIR/solr.key \
-  -in $CERTIFICATES_DIR/solr.cer -password pass:$KEYSTORE_PASS -certfile ca/certs/ca.cert.pem
+  -in $CERTIFICATES_DIR/solr.cer -password "pass:$KEYSTORE_PASS" -certfile ca/certs/ca.cert.pem
 
   # Client Certificate for SOLR (issued by just generated CA)
-  openssl req $(newKeyArgs) -nodes -out $CERTIFICATES_DIR/browser.csr -keyout $CERTIFICATES_DIR/browser.key \
+  openssl req "${NEW_KEY_ARGS[@]}" -nodes -out $CERTIFICATES_DIR/browser.csr -keyout $CERTIFICATES_DIR/browser.key \
   -subj "$BROWSER_CLIENT_CERT_DNAME"
 
-  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension client_cert) -passin pass:$KEYSTORE_PASS -days $CERT_VALIDITY_DURATION -batch -notext \
+  openssl ca -config $SCRIPT_DIR/openssl.cnf -extensions $(certExtension client_cert) -passin "pass:$KEYSTORE_PASS" -days $CERT_VALIDITY_DURATION -batch -notext \
   -in $CERTIFICATES_DIR/browser.csr -out $CERTIFICATES_DIR/browser.cer
 
   # The macOS Keychain imports PKCS12 files only with 3DES encryption and a SHA-1 MAC
   openssl pkcs12 -export -out $CERTIFICATES_DIR/browser.p12 -inkey $CERTIFICATES_DIR/browser.key \
-  -in $CERTIFICATES_DIR/browser.cer -password pass:$KEYSTORE_PASS -certfile ca/certs/ca.cert.pem \
+  -in $CERTIFICATES_DIR/browser.cer -password "pass:$KEYSTORE_PASS" -certfile ca/certs/ca.cert.pem \
   -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
 
   #
@@ -256,13 +256,13 @@ function generate {
 
   # Include CA and Alfresco certificates in SOLR Truststore
   keytool -import -trustcacerts -noprompt -alias alfresco.ca -file ca/certs/ca.cert.pem \
-  -keystore ${SOLR_KEYSTORES_DIR}/ssl.repo.client.truststore -storetype $TRUSTSTORE_TYPE -storepass $TRUSTSTORE_PASS
+  -keystore ${SOLR_KEYSTORES_DIR}/ssl.repo.client.truststore -storetype $TRUSTSTORE_TYPE -storepass "$TRUSTSTORE_PASS"
 
   keytool -importcert -noprompt -alias ssl.repo -file $CERTIFICATES_DIR/repository.cer \
-  -keystore ${SOLR_KEYSTORES_DIR}/ssl.repo.client.truststore -storetype $TRUSTSTORE_TYPE -storepass $TRUSTSTORE_PASS
+  -keystore ${SOLR_KEYSTORES_DIR}/ssl.repo.client.truststore -storetype $TRUSTSTORE_TYPE -storepass "$TRUSTSTORE_PASS"
 
   keytool -importcert -noprompt -alias ssl.repo.client -file $CERTIFICATES_DIR/solr.cer \
-  -keystore ${SOLR_KEYSTORES_DIR}/ssl.repo.client.truststore -storetype $TRUSTSTORE_TYPE -storepass $TRUSTSTORE_PASS
+  -keystore ${SOLR_KEYSTORES_DIR}/ssl.repo.client.truststore -storetype $TRUSTSTORE_TYPE -storepass "$TRUSTSTORE_PASS"
 
   # Create SOLR TrustStore password file
   echo "aliases=alfresco.ca,ssl.repo,ssl.repo.client" >> ${SOLR_KEYSTORES_DIR}/ssl-truststore-passwords.properties
@@ -276,13 +276,13 @@ function generate {
   keytool -importkeystore \
   -srckeystore $CERTIFICATES_DIR/solr.p12 -destkeystore ${SOLR_KEYSTORES_DIR}/ssl.repo.client.keystore \
   -srcstoretype PKCS12 -deststoretype $KEYSTORE_TYPE \
-  -srcstorepass $KEYSTORE_PASS -deststorepass $KEYSTORE_PASS \
+  -srcstorepass "$KEYSTORE_PASS" -deststorepass "$KEYSTORE_PASS" \
   -srcalias 1 -destalias ssl.repo.client \
-  -srckeypass $KEYSTORE_PASS -destkeypass $KEYSTORE_PASS \
+  -srckeypass "$KEYSTORE_PASS" -destkeypass "$KEYSTORE_PASS" \
   -noprompt
 
   keytool -importcert -noprompt -alias ssl.alfresco.ca -file ca/certs/ca.cert.pem \
-  -keystore ${SOLR_KEYSTORES_DIR}/ssl.repo.client.keystore -storetype $KEYSTORE_TYPE -storepass $KEYSTORE_PASS
+  -keystore ${SOLR_KEYSTORES_DIR}/ssl.repo.client.keystore -storetype $KEYSTORE_TYPE -storepass "$KEYSTORE_PASS"
 
   # Create SOLR Keystore password file
   echo "aliases=ssl.alfresco.ca,ssl.repo.client" >> ${SOLR_KEYSTORES_DIR}/ssl-keystore-passwords.properties
@@ -309,10 +309,10 @@ function generate {
 
   # Include CA and SOLR certificates in Alfresco Truststore
   keytool -import -trustcacerts -noprompt -alias alfresco.ca -file ca/certs/ca.cert.pem \
-  -keystore ${ALFRESCO_KEYSTORES_DIR}/ssl.truststore -storetype $TRUSTSTORE_TYPE -storepass $TRUSTSTORE_PASS
+  -keystore ${ALFRESCO_KEYSTORES_DIR}/ssl.truststore -storetype $TRUSTSTORE_TYPE -storepass "$TRUSTSTORE_PASS"
 
   keytool -importcert -noprompt -alias ssl.repo.client -file $CERTIFICATES_DIR/solr.cer \
-  -keystore ${ALFRESCO_KEYSTORES_DIR}/ssl.truststore -storetype $TRUSTSTORE_TYPE -storepass $TRUSTSTORE_PASS
+  -keystore ${ALFRESCO_KEYSTORES_DIR}/ssl.truststore -storetype $TRUSTSTORE_TYPE -storepass "$TRUSTSTORE_PASS"
 
   # Create Alfresco TrustStore password file
   echo "aliases=alfresco.ca,ssl.repo.client" >> ${ALFRESCO_KEYSTORES_DIR}/ssl-truststore-passwords.properties
@@ -325,13 +325,13 @@ function generate {
   keytool -importkeystore \
   -srckeystore $CERTIFICATES_DIR/repository.p12 -destkeystore ${ALFRESCO_KEYSTORES_DIR}/ssl.keystore \
   -srcstoretype PKCS12 -deststoretype $KEYSTORE_TYPE \
-  -srcstorepass $KEYSTORE_PASS -deststorepass $KEYSTORE_PASS \
+  -srcstorepass "$KEYSTORE_PASS" -deststorepass "$KEYSTORE_PASS" \
   -srcalias 1 -destalias ssl.repo \
-  -srckeypass $KEYSTORE_PASS -destkeypass $KEYSTORE_PASS \
+  -srckeypass "$KEYSTORE_PASS" -destkeypass "$KEYSTORE_PASS" \
   -noprompt
 
   keytool -importcert -noprompt -alias ssl.alfresco.ca -file ca/certs/ca.cert.pem \
-  -keystore ${ALFRESCO_KEYSTORES_DIR}/ssl.keystore -storetype $KEYSTORE_TYPE -storepass $KEYSTORE_PASS
+  -keystore ${ALFRESCO_KEYSTORES_DIR}/ssl.keystore -storetype $KEYSTORE_TYPE -storepass "$KEYSTORE_PASS"
 
   # Create Alfresco Keystore password file
   echo "aliases=ssl.alfresco.ca,ssl.repo" >> ${ALFRESCO_KEYSTORES_DIR}/ssl-keystore-passwords.properties
@@ -340,7 +340,7 @@ function generate {
   echo "ssl.alfresco.ca.password=$KEYSTORE_PASS" >> ${ALFRESCO_KEYSTORES_DIR}/ssl-keystore-passwords.properties
 
   # Generate Encryption Secret Key
-  keytool -genseckey -alias metadata -keypass $ENC_METADATA_PASS -storepass $ENC_STORE_PASS -keystore ${ALFRESCO_KEYSTORES_DIR}/keystore \
+  keytool -genseckey -alias metadata -keypass "$ENC_METADATA_PASS" -storepass "$ENC_STORE_PASS" -keystore ${ALFRESCO_KEYSTORES_DIR}/keystore \
   -storetype $ENC_STORE_TYPE $ENC_KEY_ALG
 
   # Create Alfresco Encryption password file

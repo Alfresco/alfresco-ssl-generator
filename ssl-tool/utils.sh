@@ -20,6 +20,7 @@ function checkRsaKeySize {
 # Accepted values for -keyalg, in any case: ec (ECDSA P-384) or rsa (RSA with -keysize bits).
 # Without -keyalg, the key is ECDSA P-384, or RSA when -keysize is given.
 # Callers leave KEY_ALG and KEY_SIZE empty when the parameters are not given.
+# Sets NEW_KEY_ARGS, the array of "openssl req" arguments to create a new private key.
 function checkKeyAlgorithm {
   if [ -z "$KEY_ALG" ]; then
     if [ -n "$KEY_SIZE" ]; then
@@ -35,10 +36,12 @@ function checkKeyAlgorithm {
         echo "Warning: -keysize $KEY_SIZE is ignored, ECDSA keys always use the P-384 curve."
       fi
       createEcParameters
+      NEW_KEY_ARGS=(-newkey "ec:$EC_PARAM_FILE")
     ;;
     rsa)
       KEY_SIZE=${KEY_SIZE:-$MIN_RSA_KEY_SIZE}
       checkRsaKeySize $KEY_SIZE
+      NEW_KEY_ARGS=(-newkey "rsa:$KEY_SIZE")
     ;;
     *)
       echo "Unsupported key algorithm $KEY_ALG, valid values are ec/rsa"
@@ -57,21 +60,12 @@ function createEcParameters {
   openssl ecparam -name secp384r1 -param_enc named_curve -out "$EC_PARAM_FILE"
 }
 
-# Arguments for "openssl req" to create a new private key
-function newKeyArgs {
-  if [ "$KEY_ALG" == "ec" ]; then
-    echo "-newkey ec:$EC_PARAM_FILE"
-  else
-    echo "-newkey rsa:$KEY_SIZE"
-  fi
-}
-
 # Creates the CA private key in file $1, encrypted with AES-256 and password $2
 function generateCaKey {
   if [ "$KEY_ALG" == "ec" ]; then
-    openssl genpkey -paramfile "$EC_PARAM_FILE" -aes256 -pass pass:$2 -out $1
+    openssl genpkey -paramfile "$EC_PARAM_FILE" -aes256 -pass "pass:$2" -out $1
   else
-    openssl genrsa -aes256 -passout pass:$2 -out $1 $KEY_SIZE
+    openssl genrsa -aes256 -passout "pass:$2" -out $1 $KEY_SIZE
   fi
 }
 

@@ -16,10 +16,10 @@ RUN dnf -y update --security && \
 WORKDIR /
 
 # Copy OpenSSL configuration and generator scripts
-COPY ["ssl-tool/openssl.cnf", "ssl-tool/run.sh", "ssl-tool/utils.sh", "./"]
+COPY ["ssl-tool/openssl.cnf", "ssl-tool/run.sh", "ssl-tool/utils.sh", "docker/generate-stores.sh", "./"]
 
-# Allow script to be executed
-RUN chmod +x ./run.sh
+# Allow scripts to be executed
+RUN chmod +x ./run.sh ./generate-stores.sh
 
 # Default values for env variables
 ENV ALFRESCO_VERSION=enterprise \
@@ -43,33 +43,5 @@ ENV ALFRESCO_VERSION=enterprise \
 VOLUME ["/tmp/keystores", "/tmp/ca", "/tmp/certificates"]
 
 # Generating keystores, truststores and password files.
-# Generation is skipped when /tmp/keystores or /keystores is not empty, so both can be mounted.
-# run.sh runs as root, so the copied files get the owner and group of each mounted folder.
-# Without this, the host user cannot read the passwords file, which has mode 600.
-# A failed chown (for example on NFS with root_squash) only prints a warning, so the container still succeeds.
-CMD ["sh", "-c", "if [ -n \"$(ls -A /tmp/keystores)\" ] || [ -n \"$(ls -A /keystores 2>/dev/null)\" ]; then echo \"Keystores folder is populated. Skipping generation...\"; else \
-./run.sh \
--alfrescoversion $ALFRESCO_VERSION \
-${KEY_ALG:+-keyalg $KEY_ALG} \
-${KEY_SIZE:+-keysize $KEY_SIZE} \
--keystoretype $KEYSTORE_TYPE \
--truststoretype $TRUSTSTORE_TYPE \
-${KEYSTORE_PASS:+-keystorepass $KEYSTORE_PASS} \
-${TRUSTSTORE_PASS:+-truststorepass $TRUSTSTORE_PASS} \
-${ENC_STORE_PASS:+-encstorepass $ENC_STORE_PASS} \
-${ENC_METADATA_PASS:+-encmetadatapass $ENC_METADATA_PASS} \
--cacertdname \"$CA_CERT_DNAME\" \
--repocertdname \"$REPO_CERT_DNAME\" \
--solrcertdname \"$SOLR_CERT_DNAME\" \
--browsercertdname \"$BROWSER_CERT_DNAME\" \
--caservername \"$CA_SERVER_NAME\" \
--alfrescoservername \"$ALFRESCO_SERVER_NAME\" \
--solrservername \"$SOLR_SERVER_NAME\" \
--alfrescoformat \"$ALFRESCO_FORMAT\" \
--cavalidityduration $CA_VALIDITY_DURATION \
--certvalidityduration $CERT_VALIDITY_DURATION \
-${ENC_KEY_ALGORITHM:+-enckeyalg $ENC_KEY_ALGORITHM} \
-&& cp -r /keystores /tmp/ \
-&& cp -r /ca /tmp/ \
-&& cp -r /certificates /tmp/ \
-&& for DIR in /keystores /ca /certificates /tmp/keystores /tmp/ca /tmp/certificates; do chown -R --reference=$DIR $DIR || echo \"Warning: cannot change the owner of $DIR\"; done; fi"]
+# Generation is skipped when /tmp/keystores, or a mounted /keystores, is not empty.
+CMD ["./generate-stores.sh"]

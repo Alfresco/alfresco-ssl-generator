@@ -84,7 +84,7 @@ function generate {
   touch $CA_DIR/index.txt
   echo 1000 > $CA_DIR/serial
 
-  generateCaKey $CA_DIR/private/ca.key.pem $KEYSTORE_PASS
+  generateCaKey $CA_DIR/private/ca.key.pem "$KEYSTORE_PASS"
   chmod 400 $CA_DIR/private/ca.key.pem
 
   subjectAlternativeNames $CA_SERVER_NAME
@@ -94,7 +94,7 @@ function generate {
         -new -x509 -days $VALIDITY_DURATION -sha384 -extensions v3_ca \
         -out $CA_DIR/certs/ca.cert.pem \
         -subj "$CA_DNAME" \
-        -passin pass:$KEYSTORE_PASS
+        -passin "pass:$KEYSTORE_PASS"
   chmod 444 $CA_DIR/certs/ca.cert.pem
 }
 

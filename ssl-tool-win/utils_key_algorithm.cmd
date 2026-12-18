@@ -3,11 +3,12 @@
 REM Checks KEY_ALG and KEY_SIZE, then sets:
 REM   KEY_ALG: when not set, ec, or rsa when KEY_SIZE is set
 REM   KEY_SIZE: when not set, 3072 for RSA keys
-REM   EC_PARAM_FILE: for ECDSA keys, a file in the working folder with the P-384 curve parameters.
+REM   EC_PARAM_FILE: for ECDSA keys, a file in the TEMP folder with the P-384 curve parameters.
 REM     It names the curve (named_curve), because Java does not accept explicit curve parameters,
 REM     which OpenSSL 1.0.x writes by default. OpenSSL 1.0.x does not support the
 REM     "-pkeyopt ec_param_enc" option, so the parameters are created with "openssl ecparam".
-REM     The calling script deletes the file at the end.
+REM     The calling script deletes the file at the end. An early exit leaves it in the TEMP folder,
+REM     not in the working folder. It holds only public curve parameters.
 REM   NEW_KEY_ARGS: arguments for "openssl req" to create a new private key
 REM   EXT_SUFFIX: suffix of the openssl.cnf extension section, "_ec" for ECDSA keys
 REM Accepted values for -keyalg, in any case: ec for ECDSA P-384, or rsa for RSA with -keysize bits, at least 3072
@@ -23,7 +24,7 @@ IF /I "%KEY_ALG%"=="ec" SET KEY_ALG=ec
 IF /I "%KEY_ALG%"=="rsa" SET KEY_ALG=rsa
 IF "%KEY_ALG%"=="ec" (
   IF DEFINED KEY_SIZE ECHO Warning: -keysize %KEY_SIZE% is ignored, ECDSA keys always use the P-384 curve.
-  SET EC_PARAM_FILE=ec-p384-params.pem
+  SET "EC_PARAM_FILE=%TEMP%\alfresco-ec-p384-%RANDOM%%RANDOM%.pem"
   SET EXT_SUFFIX=_ec
   GOTO :createEcParameters
 )
@@ -46,7 +47,7 @@ ECHO Use -keyalg ec for ECDSA P-384 keys, or -keysize 3072 or more for RSA keys.
 EXIT /b 1
 
 :createEcParameters
-openssl ecparam -name secp384r1 -param_enc named_curve -out %EC_PARAM_FILE%
+openssl ecparam -name secp384r1 -param_enc named_curve -out "%EC_PARAM_FILE%"
 IF ERRORLEVEL 1 EXIT /b 1
-SET "NEW_KEY_ARGS=-newkey ec:%EC_PARAM_FILE%"
+SET "NEW_KEY_ARGS=-newkey "ec:%EC_PARAM_FILE%""
 EXIT /b 0

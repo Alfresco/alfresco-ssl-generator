@@ -365,7 +365,7 @@ TYPE nul > ca\index.txt
 ECHO 1000 > ca\serial
 
 IF "%KEY_ALG%"=="ec" (
-  openssl genpkey -paramfile %EC_PARAM_FILE% -aes256 -pass pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem
+  openssl genpkey -paramfile "%EC_PARAM_FILE%" -aes256 -pass pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem
 ) ELSE (
   openssl genrsa -aes256 -passout pass:%KEYSTORE_PASS% -out ca\private\ca.key.pem %KEY_SIZE%
 )
@@ -543,7 +543,7 @@ IF EXIST "%KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%" (
   ECHO Generated passwords were written to %KEYSTORES_DIR%\%GENERATED_PASSWORDS_FILE%
 )
 
-IF DEFINED EC_PARAM_FILE IF EXIST %EC_PARAM_FILE% del %EC_PARAM_FILE%
+IF DEFINED EC_PARAM_FILE IF EXIST "%EC_PARAM_FILE%" del "%EC_PARAM_FILE%"
 
 GOTO :eof
 

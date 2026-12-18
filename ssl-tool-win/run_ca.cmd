@@ -128,7 +128,7 @@ TYPE nul > %CA_DIR%\index.txt
 ECHO 1000 > %CA_DIR%\serial
 
 IF "%KEY_ALG%"=="ec" (
-  openssl genpkey -paramfile %EC_PARAM_FILE% -aes256 -pass pass:!KEYSTORE_PASS! -out %CA_DIR%\private\ca.key.pem
+  openssl genpkey -paramfile "%EC_PARAM_FILE%" -aes256 -pass pass:!KEYSTORE_PASS! -out %CA_DIR%\private\ca.key.pem
 ) ELSE (
   openssl genrsa -aes256 -passout pass:!KEYSTORE_PASS! -out %CA_DIR%\private\ca.key.pem %KEY_SIZE%
 )
@@ -142,7 +142,7 @@ openssl req -config openssl.cnf ^
       -subj "%CA_DNAME%" ^
       -passin pass:!KEYSTORE_PASS!
 
-IF DEFINED EC_PARAM_FILE IF EXIST %EC_PARAM_FILE% del %EC_PARAM_FILE%
+IF DEFINED EC_PARAM_FILE IF EXIST "%EC_PARAM_FILE%" del "%EC_PARAM_FILE%"
 	  
 endlocal
 	  

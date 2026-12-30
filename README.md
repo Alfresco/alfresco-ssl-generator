@@ -41,6 +41,12 @@ As HTTPs invocations happen between different Alfresco services, following relat
   * Live Indexing key must be generated and must be included in *Live Indexing keystore*
   * Root CA certificate must be included in *Live Indexing truststore*
 
+* Live Reindexing
+
+  * Live Reindexing key must be generated and must be included in *Live Reindexing keystore*
+  * Root CA certificate must be included in *Live Reindexing truststore*
+  * The Live Reindexing key is used both as server (Repository is its client) and as client (of Elasticsearch)
+
 Additionally, to support Alfresco *encryption* feature, a metadata cyphering key is generated and included on a *keystore* to be used by the Repository.
 
 ## Usage

@@ -45,6 +45,9 @@ bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename elasticsearch -
 echo "Generate liveIndexing"
 bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename liveIndexing -rootcapass capass -keystoretype JCEKS -keystorepass liveindexingkeystorepass -truststoretype JCEKS -truststorepass liveindexingtruststorepass -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Live Indexing" -servername localhost,live-indexing -alfrescoformat $ALFRESCO_FORMAT
 
+echo "Generate liveReindexing"
+bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename liveReindexing -rootcapass capass -keystoretype JCEKS -keystorepass livereindexingkeystorepass -truststoretype JCEKS -truststorepass livereindexingtruststorepass -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Live Reindexing" -servername localhost,live-reindexing -alfrescoformat $ALFRESCO_FORMAT
+
 echo
 echo "-------------Verifying results-------------"
 echo
@@ -114,6 +117,13 @@ validateTruststore keystores/liveIndexing/liveIndexing.truststore liveindexingtr
 validateCertificate keystores/liveIndexing/liveIndexing.keystore liveindexingkeystorepass "Owner: CN=Live Indexing, OU=Unknown, O=Alfresco Software Ltd., ST=UK, C=GB"
 validateCertificate keystores/liveIndexing/liveIndexing.keystore liveindexingkeystorepass "Issuer: CN=Custom Alfresco CA, OU=Unknown, O=Alfresco Software Ltd., L=Maidenhead, ST=UK, C=GB"
 validateSubjectAlternativeNames keystores/liveIndexing/liveIndexing.keystore liveindexingkeystorepass localhost live-indexing
+
+echo "Checking liveReindexing"
+validateKeystore keystores/liveReindexing/liveReindexing.keystore livereindexingkeystorepass JCEKS "livereindexing" "ssl.alfresco.ca"
+validateTruststore keystores/liveReindexing/liveReindexing.truststore livereindexingtruststorepass JCEKS "alfresco.ca"
+validateCertificate keystores/liveReindexing/liveReindexing.keystore livereindexingkeystorepass "Owner: CN=Live Reindexing, OU=Unknown, O=Alfresco Software Ltd., ST=UK, C=GB"
+validateCertificate keystores/liveReindexing/liveReindexing.keystore livereindexingkeystorepass "Issuer: CN=Custom Alfresco CA, OU=Unknown, O=Alfresco Software Ltd., L=Maidenhead, ST=UK, C=GB"
+validateSubjectAlternativeNames keystores/liveReindexing/liveReindexing.keystore livereindexingkeystorepass localhost live-reindexing
 
 echo "Checking weak RSA key sizes and unknown key algorithms are refused"
 expectFailureWithMessage "run_ca.sh with RSA 2048" "RSA key size must be" bash ${SCRIPT_DIR}/../../ssl-tool/run_ca.sh -keyalg rsa -keysize 2048 -keystorepass capass

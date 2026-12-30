@@ -35,6 +35,8 @@ bash ${SCRIPT_DIR}/../run_additional.sh -servicename tengineMisc -rootcapass kT9
 bash ${SCRIPT_DIR}/../run_additional.sh -servicename elasticsearch -rootcapass kT9X6oe68t -keystoretype JKS -keystorepass kT9X6oe68t -truststoretype JKS -truststorepass kT9X6oe68t -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Elasticsearch" -servername localhost,elasticsearch -alfrescoformat $ALFRESCO_FORMAT
 #Live Indexing
 bash ${SCRIPT_DIR}/../run_additional.sh -servicename liveIndexing -rootcapass kT9X6oe68t -keystoretype JCEKS -keystorepass kT9X6oe68t -truststoretype JCEKS -truststorepass kT9X6oe68t -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Live Indexing" -servername localhost,live-indexing -alfrescoformat $ALFRESCO_FORMAT
+#Live Reindexing
+bash ${SCRIPT_DIR}/../run_additional.sh -servicename liveReindexing -rootcapass kT9X6oe68t -keystoretype JCEKS -keystorepass kT9X6oe68t -truststoretype JCEKS -truststorepass kT9X6oe68t -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Live Reindexing" -servername localhost,live-reindexing -alfrescoformat $ALFRESCO_FORMAT
 
 #Custom T-Engine
 bash ${SCRIPT_DIR}/../run_additional.sh -servicename tengineCustom -rootcapass kT9X6oe68t -keystoretype JCEKS -keystorepass kT9X6oe68t -truststoretype JCEKS -truststorepass kT9X6oe68t -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=T-Engine Custom" -servername localhost,additional -alfrescoformat $ALFRESCO_FORMAT

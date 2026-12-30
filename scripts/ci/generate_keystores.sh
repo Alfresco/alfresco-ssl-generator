@@ -24,7 +24,7 @@ bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename alfresco -rootc
 #Alfresco Metadata encryption
 bash ${SCRIPT_DIR}/../../ssl-tool/run_encryption.sh -subfoldername alfresco -servicename encryption -encstorepass mp6yc0UD9e -encmetadatapass oKIWzVdEdA -alfrescoformat $ALFRESCO_FORMAT
 #Search Engine
-bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename searchEngine -rootcapass password -keyalg rsa -keysize 3072 -keystoretype JCEKS -keystorepass password -truststoretype JCEKS -truststorepass password -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Search Engine" -servername localhost,search,solr,solr4,solr6,elasticsearch,live-indexing,reindexing -alfrescoformat $ALFRESCO_FORMAT
+bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename searchEngine -rootcapass password -keyalg rsa -keysize 3072 -keystoretype JCEKS -keystorepass password -truststoretype JCEKS -truststorepass password -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Search Engine" -servername localhost,search,solr,solr4,solr6,elasticsearch,live-indexing,reindexing,live-reindexing -alfrescoformat $ALFRESCO_FORMAT
 #T-Engine AIO
 bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename tengineAIO -rootcapass password -keyalg rsa -keysize 3072 -keystoretype JCEKS -keystorepass password -truststoretype JCEKS -truststorepass password -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=T-Engine AIO" -servername localhost,transform-core-aio -alfrescoformat $ALFRESCO_FORMAT
 #Shared file store
@@ -48,6 +48,8 @@ bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename tAspose -rootca
 bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename elasticsearch -rootcapass password -keyalg rsa -keysize 3072 -keystoretype JKS -keystorepass password -truststoretype JKS -truststorepass password -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Elasticsearch" -servername localhost,elasticsearch -alfrescoformat $ALFRESCO_FORMAT
 #Live Indexing
 bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename liveIndexing -rootcapass password -keyalg rsa -keysize 3072 -keystoretype JCEKS -keystorepass password -truststoretype JCEKS -truststorepass password -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Live Indexing" -servername localhost,live-indexing -alfrescoformat $ALFRESCO_FORMAT
+#Live Reindexing
+bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename liveReindexing -rootcapass password -keyalg rsa -keysize 3072 -keystoretype JCEKS -keystorepass password -truststoretype JCEKS -truststorepass password -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Live Reindexing" -servername localhost,live-reindexing -alfrescoformat $ALFRESCO_FORMAT
 
 #AWS AI
 bash ${SCRIPT_DIR}/../../ssl-tool/run_additional.sh -servicename awsAi -rootcapass password -keyalg rsa -keysize 3072 -keystoretype JCEKS -keystorepass password -truststoretype JCEKS -truststorepass password -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=AWS AI" -servername localhost,aws-ai -alfrescoformat $ALFRESCO_FORMAT

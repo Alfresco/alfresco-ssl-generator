@@ -59,6 +59,9 @@ call run_additional.cmd -servicename elasticsearch -alias elasticsearch_server -
 REM Live Indexing
 call run_additional.cmd -servicename liveIndexing -alias liveIndexing_client -role client -rootcapass kT9X6oe68t -keystoretype JCEKS -keystorepass kT9X6oe68t -truststoretype JCEKS -truststorepass kT9X6oe68t -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Live Indexing Client" -alfrescoformat %ALFRESCO_FORMAT%
 call run_additional.cmd -servicename liveIndexing -alias liveIndexing_server -role server -rootcapass kT9X6oe68t -keystoretype JCEKS -keystorepass kT9X6oe68t -truststoretype JCEKS -truststorepass kT9X6oe68t -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Live Indexing Server" -servername "localhost,live-indexing" -alfrescoformat %ALFRESCO_FORMAT%
+REM Live Reindexing
+call run_additional.cmd -servicename liveReindexing -alias liveReindexing_client -role client -rootcapass kT9X6oe68t -keystoretype JCEKS -keystorepass kT9X6oe68t -truststoretype JCEKS -truststorepass kT9X6oe68t -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Live Reindexing Client" -alfrescoformat %ALFRESCO_FORMAT%
+call run_additional.cmd -servicename liveReindexing -alias liveReindexing_server -role server -rootcapass kT9X6oe68t -keystoretype JCEKS -keystorepass kT9X6oe68t -truststoretype JCEKS -truststorepass kT9X6oe68t -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=Live Reindexing Server" -servername "localhost,live-reindexing" -alfrescoformat %ALFRESCO_FORMAT%
 
 REM Custom T-Engine
 call run_additional.cmd -servicename tengineCustom -alias tengineCustom_client -role client -rootcapass kT9X6oe68t -keystoretype JCEKS -keystorepass kT9X6oe68t -truststoretype JCEKS -truststorepass kT9X6oe68t -certdname "/C=GB/ST=UK/L=Maidenhead/O=Alfresco Software Ltd./OU=Unknown/CN=T-Engine Custom Client" -alfrescoformat %ALFRESCO_FORMAT%
